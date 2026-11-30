@@ -22,10 +22,10 @@
   "2": {
     "class_type": "LoadAudio",
     "inputs": {
-      "audio": "01_fiasko_bratan_audio.wav"
+      "audio": "input.wav"
     },
     "_meta": {
-      "title": "Original · stereo 48 kHz WAV"
+      "title": "Source WAV"
     }
   },
   "3": {
@@ -68,7 +68,7 @@
       ]
     },
     "_meta": {
-      "title": "REAL FIM · preserve untouched stereo/48 kHz PCM"
+      "title": "REAL FIM · preserve untouched source PCM"
     }
   },
   "4": {
@@ -78,7 +78,7 @@
         "3",
         0
       ],
-      "filename_prefix": "Drama3_T8/fiasko_auto_timed_48k"
+      "filename_prefix": "Drama3_T8/output_audio"
     },
     "_meta": {
       "title": "Lossless FLAC export · usable audio"
@@ -112,8 +112,8 @@
         "7",
         0
       ],
-      "original_word": "фиаско",
-      "replacement_word": "продакшн",
+      "original_word": "",
+      "replacement_word": "",
       "occurrence": "last",
       "word_times": [
         "7",

@@ -21,7 +21,7 @@
   },
   "2": {
     "inputs": {
-      "file": "______ (1).mp4",
+      "file": "cook.mp4",
       "video-preview": ""
     },
     "class_type": "LoadVideo",
@@ -82,7 +82,7 @@
   },
   "4": {
     "inputs": {
-      "filename_prefix": "Drama3_T8/fiasko_native_audio",
+      "filename_prefix": "Drama3_T8/cook_audio",
       "audio": [
         "3",
         0
@@ -183,7 +183,7 @@
   },
   "12": {
     "inputs": {
-      "filename_prefix": "Drama3_T8/fiasko_native_video",
+      "filename_prefix": "Drama3_T8/cook_video",
       "format": "mp4",
       "format.codec": "auto",
       "codec": "auto",
@@ -200,7 +200,7 @@
   },
   "13": {
     "inputs": {
-      "audio": "01_fiasko_bratan.mp4"
+      "audio": "cook.mp4"
     },
     "class_type": "LoadAudio",
     "_meta": {

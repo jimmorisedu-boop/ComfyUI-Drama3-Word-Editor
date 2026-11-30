@@ -89,6 +89,28 @@ def _load_gigaam(model_dir: Path):
     ).eval()
 
 
+def _gigaam_model_dir() -> Path:
+    """Resolve the pinned GigaAM snapshot in ComfyUI's ASR search paths."""
+    primary = Path(folder_paths.models_dir) / "asr"
+    try:
+        extras = folder_paths.get_folder_paths("asr")
+    except KeyError:
+        extras = ()
+    roots = list(dict.fromkeys([primary, *map(Path, extras)]))
+    names = ("GigaAM-v4-rnnt", "GigaAM-v4")
+    named = [root / name for root in roots for name in names]
+    for candidate in (*named, *roots):
+        if all((candidate / file).is_file() for file in (
+            "model.safetensors", "config.json", "modeling_gigaam.py",
+            "raw_tokenizer.model", "e2e_tokenizer.model", "vad.safetensors", "vad_config.json",
+        )):
+            return candidate
+    raise FileNotFoundError(
+        f"Complete GigaAM-v4 snapshot required in {primary / names[0]} "
+        "or a configured ComfyUI asr model directory."
+    )
+
+
 def _match_words(pattern, words):
     """Return ``(first, last)`` word indices for each transcript match.
 
@@ -1632,7 +1654,7 @@ def _preview_text(transcript, matches, spans, selected, tokens=None, pause_plan=
 
 
 def _transcribe_wave(wave, sample_rate):
-    model_dir = Path(folder_paths.models_dir) / "asr" / "GigaAM-v4-rnnt"
+    model_dir = _gigaam_model_dir()
     model = _load_gigaam(model_dir)
     samples = wave.detach().to(device="cpu", dtype=torch.float32).T.numpy()
     transcribe = model.transcribe if len(samples) <= 30 * sample_rate else model.transcribe_longform
@@ -2502,8 +2524,8 @@ class Drama3ReplaceTranscriptWord(io.ComfyNode):
             category="T8/Drama3/Bridge",
             inputs=[
                 io.String.Input("transcript", multiline=True, force_input=True),
-                io.String.Input("original_word", default="фиаско", display_name="Find"),
-                io.String.Input("replacement_word", default="продакшн", display_name="Replace with"),
+                io.String.Input("original_word", default="", display_name="Find"),
+                io.String.Input("replacement_word", default="", display_name="Replace with"),
                 io.Combo.Input("occurrence", options=["last", "first"], default="last"),
                 WordTimes.Input("word_times", optional=True),
                 io.String.Input(

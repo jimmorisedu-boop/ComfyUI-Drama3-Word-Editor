@@ -74,7 +74,7 @@
         "Node name for S&R": "LoadAudio"
       },
       "widgets_values": [
-        "01_fiasko_bratan_audio.wav"
+        "input.wav"
       ],
       "title": "Исходный WAV"
     },
@@ -152,8 +152,8 @@
       },
       "widgets_values": [
         "",
-        10.58,
-        11.1,
+        0.0,
+        0.0,
         0,
         2026,
         "fixed",
@@ -201,7 +201,7 @@
         "Node name for S&R": "SaveAudio"
       },
       "widgets_values": [
-        "Drama3_T8/fiasko_auto_timed_48k"
+        "Drama3_T8/output_audio"
       ],
       "title": "Сохранить дорожку · FLAC"
     },
@@ -375,8 +375,8 @@
         "Node name for S&R": "Drama3ReplaceTranscriptWord"
       },
       "widgets_values": [
-        "фиаско",
-        "продакшн",
+        "",
+        "",
         "last"
       ]
     },
@@ -525,21 +525,10 @@
     },
     "drama3_bridge": {
       "plugin_version": "v0.3.2",
-      "source_wav": "01_fiasko_bratan_audio.wav",
-      "source_sha256": "e6e2880cbd2da08e8db154f23a0a7c2442f3ffe37dd9e447ef90fa72622b4df9",
-      "source_duration_seconds": 13.568,
-      "source_sample_rate": 48000,
-      "source_channels": 2,
-      "edit_start_seconds": 10.58,
-      "edit_end_seconds": 11.1,
       "model": "drama3-t8-w4a8.safetensors",
       "expert_cache_gb": 4,
       "expert_placement": "ram"
-    },
-    "calibratedSpliceSeconds": [
-      10.54,
-      11.1
-    ]
+    }
   },
   "version": 0.4
 }

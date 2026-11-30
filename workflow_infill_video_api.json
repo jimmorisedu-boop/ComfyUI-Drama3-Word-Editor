@@ -22,7 +22,7 @@
   "2": {
     "class_type": "LoadVideo",
     "inputs": {
-      "file": "01_fiasko_bratan.mp4"
+      "file": "input.mp4"
     },
     "_meta": {
       "title": "Source Video"
@@ -86,7 +86,7 @@
         "3",
         0
       ],
-      "filename_prefix": "Drama3_T8/fiasko_native_audio"
+      "filename_prefix": "Drama3_T8/output_audio"
     },
     "_meta": {
       "title": "Save FLAC"
@@ -187,7 +187,7 @@
         "11",
         0
       ],
-      "filename_prefix": "Drama3_T8/fiasko_native_video",
+      "filename_prefix": "Drama3_T8/output_video",
       "format": "mp4",
       "format.codec": "auto",
       "codec": "auto"
@@ -199,7 +199,7 @@
   "13": {
     "class_type": "LoadAudio",
     "inputs": {
-      "audio": "01_fiasko_bratan.mp4"
+      "audio": "input.mp4"
     },
     "_meta": {
       "title": "Long Video Audio Source"

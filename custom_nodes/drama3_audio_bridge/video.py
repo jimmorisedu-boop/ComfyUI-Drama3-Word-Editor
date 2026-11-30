@@ -410,7 +410,7 @@ class Drama3SaveVideoWithAudio(io.ComfyNode):
             inputs=[
                 io.Video.Input("video"),
                 io.Audio.Input("audio"),
-                io.String.Input("filename_prefix", default="Drama3_T8/fiasko_video"),
+                io.String.Input("filename_prefix", default="Drama3_T8/output_video"),
             ],
             is_output_node=True,
         )

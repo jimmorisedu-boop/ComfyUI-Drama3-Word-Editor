@@ -61,7 +61,9 @@ def _t8_module(engine, suffix: str):
     owner = getattr(type(engine), "__module__", "")
     marker = ".drama3_t8"
     if marker in owner:
-        root = owner.split(marker, 1)[0] + marker
+        # Use the innermost package marker in case a user-selected plugin
+        # directory itself happens to contain ``drama3_t8`` in its name.
+        root = owner.rsplit(marker, 1)[0] + marker
     elif owner.startswith("drama3_t8"):
         root = "drama3_t8"
     else:
@@ -1102,14 +1104,11 @@ class Drama3StereoInfillBridge(io.ComfyNode):
                 io.Audio.Input("audio"),
                 io.String.Input(
                     "target_transcript",
-                    default=(
-                        "Пойдём. Давай, давай, давай, давай. Иди, я за тобой. "
-                        "Смотри, не упади тут. Это будет фиаско. Это продакшн, братан!"
-                    ),
+                    default="",
                     multiline=True,
                 ),
-                io.Float.Input("start_seconds", default=10.58, min=0, step=0.01),
-                io.Float.Input("end_seconds", default=11.10, min=0, step=0.01),
+                io.Float.Input("start_seconds", default=0.0, min=0, step=0.01),
+                io.Float.Input("end_seconds", default=0.0, min=0, step=0.01),
                 io.Int.Input("duration_frames", default=0, min=0, max=8192),
                 io.Int.Input("seed", default=42, min=0, max=2**53 - 1),
                 io.Float.Input("temperature", default=0.7, min=0.01, max=2, step=0.05),

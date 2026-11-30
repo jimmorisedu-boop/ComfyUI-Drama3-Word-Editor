@@ -54,11 +54,11 @@
         "Node name for S&R": "LoadVideo"
       },
       "widgets_values": [
-        "01_fiasko_bratan.mp4",
+        "input.mp4",
         "image"
       ],
       "widgets_values_named": {
-        "file": "01_fiasko_bratan.mp4",
+        "file": "input.mp4",
         "upload": "image"
       }
     },
@@ -183,11 +183,11 @@
         "Node name for S&R": "LoadAudio"
       },
       "widgets_values": [
-        "01_fiasko_bratan.mp4",
+        "input.mp4",
         ""
       ],
       "widgets_values_named": {
-        "audio": "01_fiasko_bratan.mp4",
+        "audio": "input.mp4",
         "upload": ""
       }
     },
@@ -931,8 +931,8 @@
       },
       "widgets_values": [
         "",
-        10.58,
-        11.1,
+        0.0,
+        0.0,
         0,
         2026,
         "fixed",
@@ -944,13 +944,13 @@
         "auto",
         true,
         0,
-        0,
+        0.04,
         true
       ],
       "widgets_values_named": {
         "target_transcript": "",
-        "start_seconds": 10.58,
-        "end_seconds": 11.1,
+        "start_seconds": 0.0,
+        "end_seconds": 0.0,
         "duration_frames": 0,
         "seed": 2026,
         "control_after_generate": "fixed",
@@ -962,7 +962,7 @@
         "target_speaker": "auto",
         "preserve_duration": true,
         "trim_generated_start_seconds": 0,
-        "splice_preroll_seconds": 0,
+        "splice_preroll_seconds": 0.04,
         "target_duration": true
       }
     },
@@ -1021,10 +1021,10 @@
         "Node name for S&R": "SaveAudio"
       },
       "widgets_values": [
-        "Drama3_T8/fiasko_native_audio"
+        "Drama3_T8/output_audio"
       ],
       "widgets_values_named": {
-        "filename_prefix": "Drama3_T8/fiasko_native_audio"
+        "filename_prefix": "Drama3_T8/output_audio"
       }
     },
     {
@@ -1167,13 +1167,13 @@
         "Node name for S&R": "SaveVideo"
       },
       "widgets_values": [
-        "Drama3_T8/fiasko_native_video",
+        "Drama3_T8/output_video",
         "mp4",
         "auto",
         "auto"
       ],
       "widgets_values_named": {
-        "filename_prefix": "Drama3_T8/fiasko_native_video",
+        "filename_prefix": "Drama3_T8/output_video",
         "format": "mp4",
         "format.codec": "auto",
         "codec": "auto"
@@ -1434,13 +1434,6 @@
     },
     "drama3_bridge": {
       "plugin_version": "v0.3.2",
-      "source_video": "01_fiasko_bratan.mp4",
-      "source_sha256": "3f54f83cfec0a1a8ebf3cd5a10c879f380c5da7390ca4a95dc39f6df57272cae",
-      "source_duration_seconds": 13.56,
-      "source_sample_rate": 48000,
-      "source_channels": 2,
-      "edit_start_seconds": 10.58,
-      "edit_end_seconds": 11.1,
       "model": "drama3-t8-w4a8.safetensors",
       "expert_cache_gb": 4,
       "expert_placement": "ram"
