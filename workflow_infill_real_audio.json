@@ -1,0 +1,545 @@
+{
+  "last_node_id": 9,
+  "last_link_id": 12,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "T8DramaLoader",
+      "pos": [
+        450,
+        60
+      ],
+      "size": [
+        390,
+        430
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "DRAMA3_T8_ENGINE",
+          "type": "DRAMA3_T8_ENGINE",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "T8DramaLoader"
+      },
+      "widgets_values": [
+        "drama3-t8-w4a8.safetensors",
+        "drama3-codec.safetensors",
+        4,
+        "torch",
+        "",
+        "",
+        "diffusion_models/drama3-text-head.safetensors",
+        "diffusion_models/drama3-line-head.safetensors",
+        "compact",
+        "auto",
+        false,
+        "ram"
+      ],
+      "title": "Drama 3 · загрузка модели"
+    },
+    {
+      "id": 2,
+      "type": "LoadAudio",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        390,
+        150
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            2,
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadAudio"
+      },
+      "widgets_values": [
+        "01_fiasko_bratan_audio.wav"
+      ],
+      "title": "Исходный WAV"
+    },
+    {
+      "id": 3,
+      "type": "Drama3StereoInfillBridge",
+      "pos": [
+        900,
+        60
+      ],
+      "size": [
+        460,
+        560
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "engine",
+          "type": "DRAMA3_T8_ENGINE",
+          "link": 1
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 2
+        },
+        {
+          "name": "target_transcript",
+          "type": "STRING",
+          "link": 7,
+          "widget": {
+            "name": "target_transcript"
+          }
+        },
+        {
+          "name": "start_seconds",
+          "type": "FLOAT",
+          "link": 10,
+          "widget": {
+            "name": "start_seconds"
+          }
+        },
+        {
+          "name": "end_seconds",
+          "type": "FLOAT",
+          "link": 11,
+          "widget": {
+            "name": "end_seconds"
+          }
+        },
+        {
+          "name": "replacement_phrase",
+          "type": "STRING",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            3
+          ]
+        },
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Drama3StereoInfillBridge"
+      },
+      "widgets_values": [
+        "",
+        10.58,
+        11.1,
+        0,
+        2026,
+        "fixed",
+        0.7,
+        0.7,
+        30,
+        300,
+        "",
+        "auto",
+        true,
+        0,
+        0.04
+      ],
+      "title": "Drama 3 · замена в аудио"
+    },
+    {
+      "id": 4,
+      "type": "SaveAudio",
+      "pos": [
+        1430,
+        60
+      ],
+      "size": [
+        370,
+        260
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveAudio"
+      },
+      "widgets_values": [
+        "Drama3_T8/fiasko_auto_timed_48k"
+      ],
+      "title": "Сохранить дорожку · FLAC"
+    },
+    {
+      "id": 5,
+      "type": "PreviewAny",
+      "pos": [
+        1430,
+        380
+      ],
+      "size": [
+        370,
+        260
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "title": "Таймкод и текст с заменой"
+    },
+    {
+      "id": 6,
+      "type": "Note",
+      "pos": [
+        40,
+        795
+      ],
+      "size": [
+        1720,
+        220
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "В узле «Какое слово заменить» укажи исходное и новое слово. GigaAM‑v4 расшифрует WAV, найдёт нужное вхождение и подставит время в Drama 3. По умолчанию меняется последнее вхождение.\n\nСправа видны найденный интервал модели и полный текст с заменой. Для звуковой склейки используется запас до 40 мс перед началом. Граф проверяет сгенерированное начало и убирает лишнее слово, если GigaAM его распознаёт."
+      ],
+      "title": "Как использовать"
+    },
+    {
+      "id": 7,
+      "type": "Drama3GigaAMTranscribe",
+      "title": "GigaAM‑v4 · авторасшифровка",
+      "pos": [
+        40,
+        280
+      ],
+      "size": [
+        370,
+        115
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "word timestamps",
+          "type": "DRAMA3_ASR_WORD_TIMES",
+          "links": [
+            9
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Drama3GigaAMTranscribe"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 8,
+      "type": "Drama3ReplaceTranscriptWord",
+      "title": "Какое слово заменить",
+      "pos": [
+        450,
+        525
+      ],
+      "size": [
+        390,
+        215
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "transcript",
+          "type": "STRING",
+          "link": 6
+        },
+        {
+          "name": "word_times",
+          "type": "DRAMA3_ASR_WORD_TIMES",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            7
+          ]
+        },
+        {
+          "name": "start (s)",
+          "type": "FLOAT",
+          "links": [
+            10
+          ]
+        },
+        {
+          "name": "end (s)",
+          "type": "FLOAT",
+          "links": [
+            11
+          ]
+        },
+        {
+          "name": "edit preview",
+          "type": "STRING",
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "replacement phrase",
+          "type": "STRING",
+          "links": [
+            12
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Drama3ReplaceTranscriptWord"
+      },
+      "widgets_values": [
+        "фиаско",
+        "продакшн",
+        "last"
+      ]
+    },
+    {
+      "id": 9,
+      "type": "PreviewAny",
+      "title": "Что распознал GigaAM",
+      "pos": [
+        40,
+        435
+      ],
+      "size": [
+        370,
+        260
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      3,
+      0,
+      "DRAMA3_T8_ENGINE"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      1,
+      "AUDIO"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      0,
+      "AUDIO"
+    ],
+    [
+      4,
+      8,
+      3,
+      5,
+      0,
+      "STRING"
+    ],
+    [
+      5,
+      2,
+      0,
+      7,
+      0,
+      "AUDIO"
+    ],
+    [
+      6,
+      7,
+      0,
+      8,
+      0,
+      "STRING"
+    ],
+    [
+      7,
+      8,
+      0,
+      3,
+      2,
+      "STRING"
+    ],
+    [
+      8,
+      7,
+      0,
+      9,
+      0,
+      "STRING"
+    ],
+    [
+      9,
+      7,
+      1,
+      8,
+      1,
+      "DRAMA3_ASR_WORD_TIMES"
+    ],
+    [
+      10,
+      8,
+      1,
+      3,
+      3,
+      "FLOAT"
+    ],
+    [
+      11,
+      8,
+      2,
+      3,
+      4,
+      "FLOAT"
+    ],
+    [
+      12,
+      8,
+      4,
+      3,
+      5,
+      "STRING"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.75,
+      "offset": [
+        40,
+        40
+      ]
+    },
+    "drama3_bridge": {
+      "plugin_version": "v0.3.2",
+      "source_wav": "01_fiasko_bratan_audio.wav",
+      "source_sha256": "e6e2880cbd2da08e8db154f23a0a7c2442f3ffe37dd9e447ef90fa72622b4df9",
+      "source_duration_seconds": 13.568,
+      "source_sample_rate": 48000,
+      "source_channels": 2,
+      "edit_start_seconds": 10.58,
+      "edit_end_seconds": 11.1,
+      "model": "drama3-t8-w4a8.safetensors",
+      "expert_cache_gb": 4,
+      "expert_placement": "ram"
+    },
+    "calibratedSpliceSeconds": [
+      10.54,
+      11.1
+    ]
+  },
+  "version": 0.4
+}

@@ -1,0 +1,236 @@
+{
+  "1": {
+    "inputs": {
+      "model": "drama3-t8-w4a8.safetensors",
+      "codec": "drama3-codec.safetensors",
+      "expert_cache_gb": 4.0,
+      "gdn_backend": "torch",
+      "model_path": "",
+      "codec_path": "",
+      "text_head_path": "diffusion_models/drama3-text-head.safetensors",
+      "line_head_path": "diffusion_models/drama3-line-head.safetensors",
+      "scene_head_mode": "compact",
+      "moe_backend": "auto",
+      "cuda_graph": false,
+      "expert_placement": "ram"
+    },
+    "class_type": "T8DramaLoader",
+    "_meta": {
+      "title": "Drama 3 Model"
+    }
+  },
+  "2": {
+    "inputs": {
+      "file": "______ (1).mp4",
+      "video-preview": ""
+    },
+    "class_type": "LoadVideo",
+    "_meta": {
+      "title": "Source Video"
+    }
+  },
+  "3": {
+    "inputs": {
+      "target_transcript": [
+        "8",
+        0
+      ],
+      "start_seconds": [
+        "8",
+        1
+      ],
+      "end_seconds": [
+        "8",
+        2
+      ],
+      "duration_frames": 0,
+      "seed": 2026,
+      "temperature": 0.7,
+      "top_p": 0.7,
+      "top_k": 30,
+      "max_frames": 300,
+      "seed_text": "",
+      "target_speaker": "auto",
+      "preserve_duration": true,
+      "trim_generated_start_seconds": 0.0,
+      "splice_preroll_seconds": [
+        "15",
+        0
+      ],
+      "target_duration": true,
+      "engine": [
+        "1",
+        0
+      ],
+      "audio": [
+        "14",
+        0
+      ],
+      "replacement_phrase": [
+        "8",
+        4
+      ],
+      "edit_plan": [
+        "8",
+        5
+      ]
+    },
+    "class_type": "Drama3StereoInfillBridge",
+    "_meta": {
+      "title": "Drama 3 Audio Edit"
+    }
+  },
+  "4": {
+    "inputs": {
+      "filename_prefix": "Drama3_T8/fiasko_native_audio",
+      "audio": [
+        "3",
+        0
+      ]
+    },
+    "class_type": "SaveAudio",
+    "_meta": {
+      "title": "Save FLAC"
+    }
+  },
+  "5": {
+    "inputs": {
+      "source": [
+        "8",
+        3
+      ]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Matches and Status"
+    }
+  },
+  "7": {
+    "inputs": {
+      "audio": [
+        "14",
+        0
+      ]
+    },
+    "class_type": "Drama3GigaAMTranscribe",
+    "_meta": {
+      "title": "GigaAM v4 Transcription"
+    }
+  },
+  "8": {
+    "inputs": {
+      "original_word": "Повер ",
+      "replacement_word": "Повар",
+      "occurrence": "last",
+      "selection": "",
+      "mode": "Заменить",
+      "replacements_json": "[{\"find\":\"повер\",\"replace\":\"повар\",\"selection\":\"\"},{\"find\":\"Каковая \",\"replace\":\"Какая\",\"selection\":\"\",\"range_overrides\":{\"phrase_0ca6bcfd5b9588cef401246a\":[2.15,4.493055555555555]}},{\"find\":\"милисерт\",\"replace\":\"милиционер\",\"selection\":\"\",\"range_overrides\":{\"phrase_464381b890b87e43519ae3b7\":[4.930000000000001,6.506944444444445]}},{\"find\":\"Отвеет\",\"replace\":\"Отвечает\",\"selection\":\"\",\"phrase_overrides\":{\"phrase_73a90b3da6660fbb2e01962c\":\"Отвечает повар. \"},\"range_overrides\":{\"phrase_73a90b3da6660fbb2e01962c\":[8.215277777777779,9.73]}}]",
+      "edit_scope": "Pause to pause",
+      "transcript": [
+        "7",
+        0
+      ],
+      "word_times": [
+        "7",
+        1
+      ]
+    },
+    "class_type": "Drama3ReplaceTranscriptWord",
+    "_meta": {
+      "title": "Word Editor"
+    }
+  },
+  "9": {
+    "inputs": {
+      "source": [
+        "7",
+        0
+      ]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Video Transcript"
+    }
+  },
+  "10": {
+    "inputs": {
+      "video": [
+        "2",
+        0
+      ]
+    },
+    "class_type": "GetVideoComponents",
+    "_meta": {
+      "title": "Extract Audio"
+    }
+  },
+  "11": {
+    "inputs": {
+      "codec": "auto",
+      "videos.video0": [
+        "2",
+        0
+      ],
+      "complete_audio": [
+        "3",
+        0
+      ]
+    },
+    "class_type": "ConcatenateVideo",
+    "_meta": {
+      "title": "Add Audio Track"
+    }
+  },
+  "12": {
+    "inputs": {
+      "filename_prefix": "Drama3_T8/fiasko_native_video",
+      "format": "mp4",
+      "format.codec": "auto",
+      "codec": "auto",
+      "video-preview": "",
+      "video": [
+        "11",
+        0
+      ]
+    },
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "Output Video (MP4)"
+    }
+  },
+  "13": {
+    "inputs": {
+      "audio": "01_fiasko_bratan.mp4"
+    },
+    "class_type": "LoadAudio",
+    "_meta": {
+      "title": "Long Video Audio Source"
+    }
+  },
+  "14": {
+    "inputs": {
+      "switch": false,
+      "on_false": [
+        "10",
+        1
+      ],
+      "on_true": [
+        "13",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Use Audio-Only Decoding"
+    }
+  },
+  "15": {
+    "inputs": {
+      "value": 0.04
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Splice Preroll (s)"
+    }
+  }
+}
