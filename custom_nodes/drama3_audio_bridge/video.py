@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import tempfile
 
+import numpy as np
 import torch
 
 import folder_paths
@@ -162,6 +163,15 @@ def _inspect_video(path: str):
                 "audio_start": audio_start,
                 "has_audio": audio_stream is not None,
                 "audio_sample_rate": audio_sample_rate,
+                "audio_samples": (
+                    max(1, round(audio_stream.duration * audio_stream.time_base * audio_sample_rate))
+                    if audio_stream is not None
+                    and audio_stream.duration is not None
+                    and audio_stream.duration > 0
+                    and audio_stream.time_base is not None
+                    and audio_sample_rate
+                    else None
+                ),
                 "audio_channels": audio_channels,
                 "audio_layout": audio_layout,
             }
@@ -185,19 +195,17 @@ def _read_pcm(path: str, *, sample_rate: int, channels: int) -> dict:
             f"expected {_AUDIO_MIN_RATE}..{_AUDIO_MAX_RATE} Hz."
         )
     try:
-        with open(path, "rb") as raw_file:
-            frames = raw_file.read()
+        file_size = os.path.getsize(path)
+        raw = np.fromfile(path, dtype="<i2")
     except OSError as exc:
         raise RuntimeError(f"Could not read ffmpeg's extracted PCM audio: {exc}") from exc
-    sample_count, remainder = divmod(len(frames), channels * 2)
-    if remainder:
+    sample_count, remainder = divmod(file_size, channels * 2)
+    if remainder or raw.size != sample_count * channels:
         raise RuntimeError("ffmpeg returned a truncated PCM audio stream")
     if sample_count < 1:
         raise RuntimeError("The source audio stream is empty")
 
-    # A bytearray keeps the tensor writable and avoids PyTorch's
-    # non-writable-buffer warning on bytes returned by ``read``.
-    pcm = torch.frombuffer(bytearray(frames), dtype=torch.int16)
+    pcm = torch.from_numpy(np.ascontiguousarray(raw, dtype=np.int16))
     waveform = (
         pcm.reshape(sample_count, channels)
         .transpose(0, 1)
@@ -211,7 +219,8 @@ def _read_pcm(path: str, *, sample_rate: int, channels: int) -> dict:
     return {"waveform": waveform, "sample_rate": int(sample_rate)}
 
 
-def _extract_audio(path: str, *, ffmpeg: str, sample_rate: int, channels: int) -> dict:
+def _extract_audio(path: str, *, ffmpeg: str, sample_rate: int, channels: int,
+                   sample_count: int | None = None) -> dict:
     """Decode only the primary audio stream to PCM16, preserving rate/channels."""
 
     with tempfile.TemporaryDirectory(prefix="drama3-video-audio-") as temp_dir:
@@ -228,6 +237,9 @@ def _extract_audio(path: str, *, ffmpeg: str, sample_rate: int, channels: int) -
             "-map",
             "0:a:0",
             "-vn",
+            "-af",
+            ("asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0"
+             + (f",atrim=end_sample={sample_count}" if sample_count is not None and sample_count > 0 else "")),
             "-c:a",
             "pcm_s16le",
             "-f",
@@ -390,6 +402,7 @@ class Drama3ExtractVideoAudio(io.ComfyNode):
                 ffmpeg=_ffmpeg_executable(),
                 sample_rate=info["audio_sample_rate"],
                 channels=info["audio_channels"],
+                sample_count=info["audio_samples"],
             )
         )
 
@@ -441,14 +454,17 @@ class Drama3SaveVideoWithAudio(io.ComfyNode):
             else 0.0
         )
 
-        with tempfile.TemporaryDirectory(prefix="drama3-video-remux-") as temp_dir:
+        os.makedirs(full_output_folder, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=full_output_folder, prefix=".drama3-remux-") as temp_dir:
             audio_path = os.path.join(temp_dir, "replacement.s16le")
             _write_pcm(audio_path, waveform)
+            temp_mp4 = os.path.join(temp_dir, "output.mp4")
+            temp_mkv = os.path.join(temp_dir, "output.mkv")
             try:
                 _mux_video_audio(
                     source_path,
                     audio_path,
-                    mp4_path,
+                    temp_mp4,
                     ffmpeg=ffmpeg,
                     audio_offset=audio_offset,
                     audio_sample_rate=sample_rate,
@@ -460,13 +476,11 @@ class Drama3SaveVideoWithAudio(io.ComfyNode):
                 # A stream-copy can fail when the source codec is not legal in
                 # MP4.  Retry in Matroska, which accepts essentially all video
                 # codecs, and report both errors if that fallback also fails.
-                if os.path.isfile(mp4_path):
-                    os.remove(mp4_path)
                 try:
                     _mux_video_audio(
                         source_path,
                         audio_path,
-                        mkv_path,
+                        temp_mkv,
                         ffmpeg=ffmpeg,
                         audio_offset=audio_offset,
                         audio_sample_rate=sample_rate,
@@ -475,16 +489,36 @@ class Drama3SaveVideoWithAudio(io.ComfyNode):
                         container="mkv",
                     )
                 except RuntimeError as mkv_error:
-                    for partial in (mp4_path, mkv_path):
-                        if os.path.isfile(partial):
-                            os.remove(partial)
                     raise RuntimeError(
                         "Could not remux the source video as MP4 or MKV.\n"
                         f"MP4: {mp4_error}\nMKV: {mkv_error}"
                     ) from mkv_error
-                result_file = mkv_file
+                temp_result = temp_mkv
+                use_mkv = True
             else:
-                result_file = mp4_file
+                temp_result = temp_mp4
+                use_mkv = False
+
+            while True:
+                dest_file = mkv_file if use_mkv else mp4_file
+                dest_path = mkv_path if use_mkv else mp4_path
+                try:
+                    with open(dest_path, "xb"):
+                        pass
+                    break
+                except FileExistsError:
+                    _, subfolder, mp4_file, mp4_path, mkv_file, mkv_path = _output_paths(
+                        filename_prefix, info["width"], info["height"], source_path
+                    )
+            try:
+                os.replace(temp_result, dest_path)
+            except OSError:
+                try:
+                    os.unlink(dest_path)
+                except OSError:
+                    pass
+                raise
+            result_file = dest_file
 
         return io.NodeOutput(
             ui=ui.PreviewVideo(

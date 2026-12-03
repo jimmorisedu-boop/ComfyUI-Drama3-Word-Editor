@@ -1,5 +1,6 @@
-# Torch and torchaudio come from the ComfyUI / Drama3 installation.
+# Torch, torchaudio, and PyAV (`av`) come from the ComfyUI / Drama3 installation.
 # Keep the Transformers stack aligned with ComfyUI-Drama3-T8 v0.3.2.
+# Optional for H3 Lip Sync auto-retry review: `opencv-python` and `facexlib`.
 transformers==4.57.1
 tokenizers==0.22.2
 huggingface-hub==0.36.2

@@ -8,6 +8,7 @@ same normalisation rules apply to fresh ASR results and legacy cached
 
 import hashlib
 import logging
+import os
 from math import ceil, isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -18,6 +19,8 @@ import soundfile as sf
 
 PEAKS_PER_SECOND = 100
 MAX_PEAK_BINS = 24_000
+MAX_AUDITION_FILES = 16
+MAX_AUDITION_BYTES = 512 * 1024 * 1024
 
 
 def _finite(value):
@@ -257,10 +260,47 @@ def normalise_timeline(word_times):
     return timeline
 
 
+def _prune_audition_cache(directory: Path, keep_path: Path) -> None:
+    entries = []
+    for candidate in directory.iterdir():
+        if candidate == keep_path or candidate.suffix not in (".wav", ".flac"):
+            continue
+        try:
+            stat = candidate.stat()
+        except OSError:
+            continue
+        entries.append((stat.st_mtime, stat.st_size, candidate))
+    entries.sort(key=lambda item: item[0], reverse=True)
+    try:
+        total_bytes = keep_path.stat().st_size if keep_path.exists() else 0
+    except OSError:
+        total_bytes = 0
+    kept_count = 1
+    for _mtime, size, candidate in entries:
+        if kept_count < MAX_AUDITION_FILES and total_bytes + size <= MAX_AUDITION_BYTES:
+            kept_count += 1
+            total_bytes += size
+        else:
+            try:
+                candidate.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def _write_audition(wave, sample_rate, temp_dir):
+    rate_value = _finite(sample_rate)
+    if rate_value is None or rate_value <= 0:
+        return None
     source = _wave_channels_samples(wave)
-    channels, samples = source.shape
-    rate = int(sample_rate)
+    if source is None:
+        return None
+    shape = _shape(source)
+    if not shape or len(shape) != 2:
+        return None
+    channels, samples = shape
+    if channels <= 0 or samples <= 0:
+        return None
+    rate = int(rate_value)
     directory = Path(temp_dir) / "drama3_audition"
     directory.mkdir(parents=True, exist_ok=True)
     # Large PCM files exceed RIFF's 32-bit length. FLAC retains the same
@@ -273,6 +313,7 @@ def _write_audition(wave, sample_rate, temp_dir):
         with sf.SoundFile(path, "w", samplerate=rate, channels=channels, format=fmt, subtype="PCM_16") as out:
             for start in range(0, samples, 131072):
                 block = _numpy_block(source, start, min(start + 131072, samples))
+                block = np.nan_to_num(block, copy=True, nan=0.0, posinf=1.0, neginf=-1.0)
                 pcm = np.ascontiguousarray(np.clip(np.rint(block.T * 32768.0), -32768, 32767), dtype="<i2")
                 digest.update(memoryview(pcm).cast("B"))
                 out.write(pcm)
@@ -283,6 +324,11 @@ def _write_audition(wave, sample_rate, temp_dir):
             except PermissionError:
                 if not destination.exists():
                     raise
+        try:
+            os.utime(destination, None)
+        except OSError:
+            pass
+        _prune_audition_cache(directory, destination)
         return {"filename": destination.name, "subfolder": directory.name, "type": "temp",
                 "clip_url": "/drama3/audition/" + destination.name}
     finally:
@@ -296,7 +342,9 @@ def build_timeline(wave, sample_rate, word_times=None, preview_dir=None):
     timeline = {"duration": duration, "peaks": peaks, "words": words}
     if preview_dir and duration > 0:
         try:
-            timeline["preview"] = _write_audition(wave, sample_rate, preview_dir)
+            preview = _write_audition(wave, sample_rate, preview_dir)
+            if preview:
+                timeline["preview"] = preview
         except (OSError, sf.LibsndfileError) as exc:
             logging.getLogger(__name__).warning("Could not cache timeline audio preview: %s", exc)
     return timeline

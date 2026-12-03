@@ -6,6 +6,12 @@ import numpy as np
 def find_pauses(wave, rate):
     # Keep only one level per 10 ms on long recordings. Measuring power per
     # channel also works for stereo with out-of-phase dialogue.
+    if rate is None or rate <= 0:
+        return ()
+    if wave.ndim == 1:
+        wave = wave.unsqueeze(0)
+    if wave.ndim != 2 or wave.shape[0] == 0 or wave.shape[-1] == 0:
+        return ()
     hop = max(1, round(rate * 0.01))
     length = wave.shape[-1]
     count = (length + hop - 1) // hop
@@ -14,6 +20,7 @@ def find_pauses(wave, rate):
     levels = np.empty(count, dtype=np.float32)
     for index in range(0, count, 1000):
         block = wave[:, index * hop:(index + 1000) * hop].detach().float().cpu().numpy()
+        np.nan_to_num(block, copy=False, nan=0.0, posinf=1.0, neginf=-1.0)
         power = np.square(block).mean(axis=0)
         starts = np.arange(0, power.size, hop)
         energies = np.add.reduceat(power, starts) / np.minimum(hop, power.size - starts)

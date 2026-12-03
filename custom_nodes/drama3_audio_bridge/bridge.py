@@ -12,9 +12,9 @@ only the inserted mono middle is resampled/upmixed into the original format.
 from __future__ import annotations
 
 import importlib
+import json
 import logging
 import math
-import shutil
 import subprocess
 from functools import lru_cache
 
@@ -91,14 +91,27 @@ def _finite_seconds(value, name):
     return float(value)
 
 
+def _check_interrupted():
+    try:
+        from comfy.model_management import throw_exception_if_processing_interrupted
+    except ImportError:
+        return
+    throw_exception_if_processing_interrupted()
+
+
 @lru_cache(maxsize=1)
 def _has_rubberband(ffmpeg):
-    filters = subprocess.run(
-        [ffmpeg, "-hide_banner", "-filters"],
-        check=True,
-        capture_output=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    ).stdout
+    try:
+        filters = subprocess.run(
+            [ffmpeg, "-hide_banner", "-filters"],
+            check=True,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
     return any(line.split()[1:2] == [b"rubberband"] for line in filters.splitlines())
 
 
@@ -118,33 +131,38 @@ def _atempo_filter(tempo):
 
 def _fit_length(wave: torch.Tensor, samples: int, rate: int) -> torch.Tensor:
     """Fit a longer generated middle to its available time without padding silence."""
+    if samples < 1:
+        raise ValueError("samples must be a positive integer")
     actual = wave.shape[-1]
     if actual == 0:
         raise RuntimeError("Drama 3 returned no audio for this replacement")
     if abs(actual - samples) > round(0.005 * rate):
-        ffmpeg = shutil.which("ffmpeg")
-        if ffmpeg is None:
-            from imageio_ffmpeg import get_ffmpeg_exe
-            ffmpeg = get_ffmpeg_exe()
+        from .video import _ffmpeg_executable
+
+        ffmpeg = _ffmpeg_executable()
         data = wave[0].detach().to(device="cpu", dtype=torch.float32).contiguous().numpy().tobytes()
         rubberband = _has_rubberband(ffmpeg)
 
         def stretch_audio(tempo):
             # Use pitch-preserving time stretching in both directions. Some
             # FFmpeg builds only provide the built-in atempo filter.
-            stretch = (
-                f"rubberband=tempo={tempo:.12g}"
-                if rubberband and 0.01 <= tempo <= 100
-                else _atempo_filter(tempo)
+            use_rb = rubberband and 0.01 <= tempo <= 100
+            filters = (
+                [f"rubberband=tempo={tempo:.12g}", _atempo_filter(tempo)]
+                if use_rb
+                else [_atempo_filter(tempo)]
             )
-            command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "f32le",
-                       "-ar", str(rate), "-ac", "1", "-i", "pipe:0", "-af", stretch,
-                       "-f", "f32le", "pipe:1"]
-            result = subprocess.run(command, input=data, capture_output=True,
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            if result.returncode:
-                raise RuntimeError(result.stderr.decode("utf-8", errors="replace").strip())
-            return np.frombuffer(result.stdout, dtype="<f4")
+            last_error = "time stretch failed"
+            for stretch in filters:
+                command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "f32le",
+                           "-ar", str(rate), "-ac", "1", "-i", "pipe:0", "-af", stretch,
+                           "-f", "f32le", "pipe:1"]
+                result = subprocess.run(command, input=data, capture_output=True,
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if result.returncode == 0:
+                    return np.frombuffer(result.stdout, dtype="<f4")
+                last_error = result.stderr.decode("utf-8", errors="replace").strip() or f"exit {result.returncode}"
+            raise RuntimeError(last_error)
 
         tempo = actual / samples
         stretched = stretch_audio(tempo)
@@ -224,6 +242,32 @@ def _finish_splice(source, start, end, inserted, rate, preserve_duration, pause_
         inserted = _blend_splice(bed, 0, length, inserted, rate)
         inserted = torch.cat((inserted, bed[:, length:]), dim=-1)
     return _blend_splice(source, start, end, inserted, rate)
+
+
+def _applied_edits_json(rate, source_samples, output_samples, splices, target_transcript=""):
+    """Record the actual compositor decisions on the source and final sample clocks."""
+    timeline = []
+    source_intervals, intervals = [], []
+    source_cursor = output_cursor = 0
+    for start, end, inserted_length in splices:
+        output_start = output_cursor + start - source_cursor
+        if start > source_cursor:
+            timeline.append({"kind": "copy", "source": [source_cursor, start],
+                             "final": [output_cursor, output_start]})
+        output_cursor = output_start + inserted_length
+        source_cursor = end
+        source_intervals.append([start, end])
+        intervals.append([output_start, output_cursor])
+        timeline.append({"kind": "edit", "source": source_intervals[-1], "final": intervals[-1]})
+    if output_cursor + source_samples - source_cursor != output_samples:
+        raise RuntimeError("Applied edit lengths differ from the composed waveform.")
+    if source_cursor < source_samples:
+        timeline.append({"kind": "copy", "source": [source_cursor, source_samples],
+                         "final": [output_cursor, output_samples]})
+    return json.dumps({"version": 1, "sample_rate": rate, "source_sample_count": source_samples,
+                       "output_sample_count": output_samples, "intervals": intervals,
+                       "source_intervals": source_intervals, "timeline": timeline,
+                       "target_transcript": target_transcript}, ensure_ascii=False)
 
 
 def _resample(wave: torch.Tensor, source_rate: int, target_rate: int) -> torch.Tensor:
@@ -565,14 +609,13 @@ def _trim_phrase_with_evidence(source, start, end, generated, rate, expected_phr
     if first > 0:
         previous = words[first - 1]
         try:
-            previous_start = float(previous.start)
+            raw_prev_end = getattr(previous, "end", None)
+            previous_end = float(previous.start if raw_prev_end is None else raw_prev_end)
         except (AttributeError, TypeError, ValueError):
-            previous_start = None
-        if previous_start is not None and origin <= previous_start < target_start:
-            trim_start = max(
-                trim_start,
-                round(max(0.0, target_start - origin - WORD_MARGIN_SECONDS) * rate),
-            )
+            previous_end = None
+        if previous_end is not None and origin <= previous_end <= target_start:
+            cutoff = max(previous_end, target_start - WORD_MARGIN_SECONDS)
+            trim_start = max(trim_start, round((cutoff - origin) * rate))
     if last + 1 < len(words):
         following = words[last + 1]
         try:
@@ -751,6 +794,7 @@ def _render_phrase_candidates(
     attempts = _PHRASE_TAKE_ATTEMPTS + (3 if allow_reference_retry and role is None else 0)
     voice_prompt = None
     for attempt in range(attempts):
+        _check_interrupted()
         reference_retry = attempt >= _PHRASE_TAKE_ATTEMPTS
         if reference_retry and candidates:
             break
@@ -868,6 +912,31 @@ def _render_phrase_candidates(
     return selected * gain, evidence
 
 
+def _validate_sampling_args(
+    duration_frames,
+    max_frames,
+    top_k,
+    preserve_duration,
+    temperature,
+    top_p,
+    target_duration,
+):
+    if type(duration_frames) is not int or duration_frames < 0:
+        raise ValueError("duration_frames must be a nonnegative integer")
+    if type(max_frames) is not int or max_frames < 1:
+        raise ValueError("max_frames must be a positive integer")
+    if type(top_k) is not int or top_k < 0:
+        raise ValueError("top_k must be a nonnegative integer")
+    if type(preserve_duration) is not bool:
+        raise ValueError("preserve_duration must be boolean")
+    if type(target_duration) is not bool:
+        raise ValueError("target_duration must be boolean")
+    if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(temperature) or temperature <= 0:
+        raise ValueError("temperature must be a finite positive number")
+    if isinstance(top_p, bool) or not isinstance(top_p, (int, float)) or not math.isfinite(top_p) or not 0.0 < top_p <= 1.0:
+        raise ValueError("top_p must be a finite number in (0, 1]")
+
+
 def _execute_batch(
     engine,
     source,
@@ -889,14 +958,15 @@ def _execute_batch(
     target_duration=False,
 ):
     """Execute independent FIM edits and compose them in one final concat."""
-    if type(duration_frames) is not int or duration_frames < 0:
-        raise ValueError("duration_frames must be a nonnegative integer")
-    if type(max_frames) is not int or max_frames < 1:
-        raise ValueError("max_frames must be a positive integer")
-    if type(top_k) is not int or top_k < 0:
-        raise ValueError("top_k must be a nonnegative integer")
-    if type(preserve_duration) is not bool:
-        raise ValueError("preserve_duration must be boolean")
+    _validate_sampling_args(
+        duration_frames,
+        max_frames,
+        top_k,
+        preserve_duration,
+        temperature,
+        top_p,
+        target_duration,
+    )
     role = None
     if target_speaker != "auto":
         if str(target_speaker) not in {str(i) for i in range(16)}:
@@ -948,9 +1018,11 @@ def _execute_batch(
     legacy_sampling = make_sampling()
 
     rendered = []
+    splices = []
     cursor = 0
     source_samples = source.shape[-1]
     for index, (splice_start, end, local_text, selected_start, edit_phrase, context) in enumerate(placements):
+        _check_interrupted()
         # A context plan reserves and replaces the wider word window.  The
         # narrow coordinates remain intact so a failed phrase take can safely
         # return to the original selected occurrence (including preroll).
@@ -1082,12 +1154,14 @@ def _execute_batch(
             pause_bounded=len(edit_plan[index]) == 6,
         )
         rendered.extend((source[:, cursor:start_source], inserted_source))
+        splices.append((start_source, end_source, inserted_source.shape[-1]))
         cursor = end_source
     rendered.append(source[:, cursor:])
     output = torch.cat(rendered, dim=-1).unsqueeze(0)
     if not torch.isfinite(output).all():
         raise ValueError("Generated output contains NaN or infinity")
-    return io.NodeOutput({"waveform": output, "sample_rate": rate}, target_transcript)
+    applied_edits = _applied_edits_json(rate, source_samples, output.shape[-1], splices, target_transcript)
+    return io.NodeOutput({"waveform": output, "sample_rate": rate}, target_transcript, applied_edits)
 
 
 class Drama3StereoInfillBridge(io.ComfyNode):
@@ -1142,7 +1216,11 @@ class Drama3StereoInfillBridge(io.ComfyNode):
                     tooltip="Ask Drama 3 to match each time slot. The model treats this as a hint.",
                 ),
             ],
-            outputs=[io.Audio.Output(), io.String.Output()],
+            outputs=[
+                io.Audio.Output(),
+                io.String.Output(),
+                io.String.Output(display_name="applied_edits"),
+            ],
             is_output_node=True,
         )
 
@@ -1218,14 +1296,15 @@ class Drama3StereoInfillBridge(io.ComfyNode):
             raise ValueError("end_seconds must be greater than start_seconds")
         if end > source.shape[-1] / rate:
             raise ValueError("The edit interval is outside the input audio")
-        if type(duration_frames) is not int or duration_frames < 0:
-            raise ValueError("duration_frames must be a nonnegative integer")
-        if type(max_frames) is not int or max_frames < 1:
-            raise ValueError("max_frames must be a positive integer")
-        if type(top_k) is not int or top_k < 0:
-            raise ValueError("top_k must be a nonnegative integer")
-        if type(preserve_duration) is not bool:
-            raise ValueError("preserve_duration must be boolean")
+        _validate_sampling_args(
+            duration_frames,
+            max_frames,
+            top_k,
+            preserve_duration,
+            temperature,
+            top_p,
+            target_duration,
+        )
         role = None
         if target_speaker != "auto":
             if str(target_speaker) not in {str(i) for i in range(16)}:
@@ -1253,8 +1332,8 @@ class Drama3StereoInfillBridge(io.ComfyNode):
             max_frames=max_frames,
         )
         sampling.validate()
-        start_source = round((start - preroll) * rate)
-        end_source = round(end * rate)
+        start_source = max(0, min(source.shape[-1], round((start - preroll) * rate)))
+        end_source = max(0, min(source.shape[-1], round(end * rate)))
         if end_source <= start_source:
             raise ValueError("The splice is shorter than one source sample")
         use_hint = target_duration and preserve_duration
@@ -1300,13 +1379,16 @@ class Drama3StereoInfillBridge(io.ComfyNode):
         inserted_source = _finish_splice(
             source, start_source, end_source, inserted_source, rate, preserve_duration
         )
-        output = torch.cat(
-            (source[:, :start_source], inserted_source, source[:, end_source:]), dim=-1
-        ).unsqueeze(0)
+        prefix = source[:, :start_source]
+        suffix = source[:, end_source:]
+        output = torch.cat((prefix, inserted_source, suffix), dim=-1).unsqueeze(0)
         if not torch.isfinite(output).all():
             raise ValueError("Generated output contains NaN or infinity")
+        applied_edits = _applied_edits_json(rate, source.shape[-1], output.shape[-1],
+                                           [(start_source, end_source, inserted_source.shape[-1])], target_transcript)
         return io.NodeOutput(
             {"waveform": output, "sample_rate": rate},
             target_transcript,
+            applied_edits,
         )
 

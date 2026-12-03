@@ -10,6 +10,7 @@ the upstream Drama-3 package so the pinned installation remains untouched.
 from comfy_api.latest import ComfyExtension
 
 from .bridge import Drama3StereoInfillBridge
+from .lipsync import Drama3LipSyncVideo
 from .transcript import Drama3GigaAMTranscribe, Drama3ReplaceTranscriptWord
 from .video import Drama3ExtractVideoAudio, Drama3SaveVideoWithAudio
 
@@ -19,19 +20,25 @@ WEB_DIRECTORY = "./web"
 
 class Drama3AudioBridgeExtension(ComfyExtension):
     async def get_node_list(self):
+        from .portable import PortableDramaInfill, PortableDramaLoader, portable_config
+        audio_nodes = ([PortableDramaLoader, PortableDramaInfill] if portable_config().is_file()
+                       else [Drama3StereoInfillBridge])
         return [
-            Drama3StereoInfillBridge,
+            *audio_nodes,
             Drama3GigaAMTranscribe,
             Drama3ReplaceTranscriptWord,
             Drama3ExtractVideoAudio,
             Drama3SaveVideoWithAudio,
+            Drama3LipSyncVideo,
         ]
 
 
 async def comfy_entrypoint():
     from server import PromptServer
     from .audition import audition
-    PromptServer.instance.routes.get("/drama3/audition/{filename}")(audition)
+    instance = getattr(PromptServer, "instance", None)
+    if instance is not None:
+        instance.routes.get("/drama3/audition/{filename}")(audition)
     return Drama3AudioBridgeExtension()
 
 

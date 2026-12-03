@@ -394,7 +394,15 @@ app.registerExtension({
             const key = phraseKey(match);
             const autoStart = match.auto_start ?? match.phrase_start;
             const autoEnd = match.auto_end ?? match.phrase_end;
-            const [start, end] = row.rangeOverrides[key] ?? [match.phrase_start, match.phrase_end];
+            // The server may snap a manual Pause-to-pause hint to measured
+            // quiet boundaries.  Prefer the returned effective interval for
+            // display; ``row.rangeOverrides`` remains the persisted user hint
+            // that will be sent on the next queue run.
+            const fallbackRange = row.rangeOverrides[key];
+            const [start, end] = [
+              match.phrase_start ?? fallbackRange?.[0] ?? match.start,
+              match.phrase_end ?? fallbackRange?.[1] ?? match.end,
+            ];
             if (!selected || !key || regions.has(key)
               || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
             regions.set(key, { key, start, end, autoStart, autoEnd, rowIndex, matchNumber: match.number,
@@ -624,7 +632,15 @@ app.registerExtension({
         const entry = element("div", "match");
         const checkSlot = element("span", "match-check");
         const number = match.number ?? "?";
-        const bounds = row.rangeOverrides[phraseKey(match)] ?? [match.phrase_start, match.phrase_end];
+        // ``phrase_start``/``phrase_end`` are authoritative after the server
+        // round trip (Pause-to-pause may have widened the raw manual hint to
+        // measured quiet edges).  Before a result exists, they still carry
+        // the local values updated by the timeline editor.
+        const fallbackRange = row.rangeOverrides[phraseKey(match)];
+        const bounds = [
+          match.phrase_start ?? fallbackRange?.[0] ?? match.start,
+          match.phrase_end ?? fallbackRange?.[1] ?? match.end,
+        ];
         const range = phraseRange({ ...match, phrase_start: bounds[0], phrase_end: bounds[1] });
         const context = String(match.context ?? "Source context unavailable");
         const rangeLabel = element("strong", null, `#${number} · ${range}`);
@@ -683,7 +699,7 @@ app.registerExtension({
           check.setAttribute("aria-label", `Apply match ${number} in row ${row.index.textContent}`);
           check.addEventListener("change", () => {
             const checks = row.matchList.querySelectorAll('input[type="checkbox"]');
-            const selected = matches.filter((item, index) => checks[index].checked);
+            const selected = matches.filter((item, index) => checks[index]?.checked);
             row.selection = selected.map(item => item.number).join(",");
             row.scope.value = "choose";
             row.phrasePreviewStale = true;
@@ -761,8 +777,10 @@ app.registerExtension({
         stalePhraseKeys: [],
         phraseOverrides: Object.create(null),
         rangeOverrides: Object.assign(Object.create(null), Object.fromEntries(
-          Object.entries(data.range_overrides ?? {}).filter(([, v]) =>
-            Array.isArray(v) && v.length === 2 && v.every(Number.isFinite))
+          data.range_overrides && typeof data.range_overrides === "object" && !Array.isArray(data.range_overrides)
+            ? Object.entries(data.range_overrides).filter(([, v]) =>
+              Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) && v[0] >= 0 && v[1] > v[0])
+            : []
         )),
         phraseEditors: [],
       };

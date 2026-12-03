@@ -1,8 +1,8 @@
 {
   "id": "dff6ddb0-f430-4d4b-8d74-17bc9414cf92",
-  "revision": 0,
+  "revision": 2,
   "last_node_id": 15,
-  "last_link_id": 20,
+  "last_link_id": 21,
   "nodes": [
     {
       "id": 2,
@@ -64,7 +64,7 @@
     },
     {
       "id": 10,
-      "type": "GetVideoComponents",
+      "type": "Drama3ExtractVideoAudio",
       "pos": [
         1540,
         70
@@ -88,152 +88,7 @@
       ],
       "outputs": [
         {
-          "localized_name": "изображения",
-          "name": "images",
-          "type": "IMAGE",
-          "links": []
-        },
-        {
-          "localized_name": "аудио",
-          "name": "audio",
-          "type": "AUDIO",
-          "links": [
-            4
-          ]
-        },
-        {
-          "localized_name": "fps",
-          "name": "fps",
-          "type": "FLOAT",
-          "links": []
-        },
-        {
-          "localized_name": "bit_depth",
-          "name": "bit_depth",
-          "type": "COMBO",
-          "links": []
-        },
-        {
-          "localized_name": "color_space",
-          "name": "color_space",
-          "type": "COMBO",
-          "links": []
-        }
-      ],
-      "title": "Extract Audio",
-      "properties": {
-        "Node name for S&R": "GetVideoComponents"
-      }
-    },
-    {
-      "id": 13,
-      "type": "LoadAudio",
-      "pos": [
-        1540,
-        740
-      ],
-      "size": [
-        350,
-        136
-      ],
-      "flags": {},
-      "order": 1,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "аудио",
-          "name": "audio",
-          "type": "COMBO",
-          "widget": {
-            "name": "audio"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "audioUI",
-          "name": "audioUI",
-          "type": "AUDIO_UI",
-          "widget": {
-            "name": "audioUI"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "выберите файл для загрузки",
-          "name": "upload",
-          "type": "AUDIOUPLOAD",
-          "widget": {
-            "name": "upload"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "АУДИО",
           "name": "AUDIO",
-          "type": "AUDIO",
-          "links": [
-            5
-          ]
-        }
-      ],
-      "title": "Long Video Audio Source",
-      "properties": {
-        "Node name for S&R": "LoadAudio"
-      },
-      "widgets_values": [
-        "input.mp4",
-        ""
-      ],
-      "widgets_values_named": {
-        "audio": "input.mp4",
-        "upload": ""
-      }
-    },
-    {
-      "id": 14,
-      "type": "ComfySwitchNode",
-      "pos": [
-        1540,
-        935
-      ],
-      "size": [
-        350,
-        110
-      ],
-      "flags": {},
-      "order": 6,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "если_ложь",
-          "name": "on_false",
-          "shape": 7,
-          "type": "AUDIO",
-          "link": 4
-        },
-        {
-          "localized_name": "если_истина",
-          "name": "on_true",
-          "shape": 7,
-          "type": "AUDIO",
-          "link": 5
-        },
-        {
-          "localized_name": "переключатель",
-          "name": "switch",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "switch"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "выход",
-          "name": "output",
           "type": "AUDIO",
           "links": [
             6,
@@ -241,15 +96,9 @@
           ]
         }
       ],
-      "title": "Use Audio-Only Decoding",
+      "title": "Source Audio",
       "properties": {
-        "Node name for S&R": "ComfySwitchNode"
-      },
-      "widgets_values": [
-        false
-      ],
-      "widgets_values_named": {
-        "switch": false
+        "Node name for S&R": "Drama3ExtractVideoAudio"
       }
     },
     {
@@ -923,6 +772,13 @@
           "name": "STRING",
           "type": "STRING",
           "links": []
+        },
+        {
+          "name": "applied_edits",
+          "type": "STRING",
+          "links": [
+            21
+          ]
         }
       ],
       "title": "Drama 3 Audio Edit",
@@ -1028,76 +884,8 @@
       }
     },
     {
-      "id": 11,
-      "type": "ConcatenateVideo",
-      "pos": [
-        1540,
-        380
-      ],
-      "size": [
-        350,
-        118
-      ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 13,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "video0",
-          "name": "videos.video0",
-          "type": "VIDEO",
-          "link": 3
-        },
-        {
-          "localized_name": "video1",
-          "name": "videos.video1",
-          "shape": 7,
-          "type": "VIDEO",
-          "link": null
-        },
-        {
-          "localized_name": "complete_audio",
-          "name": "complete_audio",
-          "shape": 7,
-          "type": "AUDIO",
-          "link": 18
-        },
-        {
-          "localized_name": "codec",
-          "name": "codec",
-          "type": "COMBO",
-          "widget": {
-            "name": "codec"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "ВИДЕО",
-          "name": "VIDEO",
-          "type": "VIDEO",
-          "links": [
-            19
-          ]
-        }
-      ],
-      "title": "Add Audio Track",
-      "properties": {
-        "Node name for S&R": "ConcatenateVideo"
-      },
-      "widgets_values": [
-        "auto"
-      ],
-      "widgets_values_named": {
-        "codec": "auto"
-      }
-    },
-    {
       "id": 12,
-      "type": "SaveVideo",
+      "type": "Drama3LipSyncVideo",
       "pos": [
         1045,
         550
@@ -1111,72 +899,83 @@
       "mode": 0,
       "inputs": [
         {
-          "localized_name": "видео",
           "name": "video",
           "type": "VIDEO",
-          "link": 19
+          "link": 3
         },
         {
-          "localized_name": "префикс_имени_файла",
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 18
+        },
+        {
+          "name": "applied_edits",
+          "type": "STRING",
+          "link": 21
+        },
+        {
+          "name": "speaker_x",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "speaker_x"
+          }
+        },
+        {
+          "name": "speaker_y",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "speaker_y"
+          }
+        },
+        {
           "name": "filename_prefix",
           "type": "STRING",
+          "link": null,
           "widget": {
             "name": "filename_prefix"
-          },
-          "link": null
+          }
         },
         {
-          "localized_name": "формат",
-          "name": "format",
-          "type": "COMFY_DYNAMICCOMBO_V3",
-          "widget": {
-            "name": "format"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "кодек",
-          "name": "format.codec",
-          "type": "COMFY_DYNAMICCOMBO_V3",
-          "widget": {
-            "name": "format.codec"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "кодек",
-          "name": "codec",
+          "name": "latent_transition_seconds",
+          "type": "FLOAT",
           "shape": 7,
-          "type": "COMFY_DYNAMICCOMBO_V3",
+          "localized_name": "Latent transition (s)",
           "widget": {
-            "name": "codec"
+            "name": "latent_transition_seconds"
+          },
+          "link": null
+        },
+        {
+          "name": "auto_retry_lip_glitches",
+          "type": "BOOLEAN",
+          "shape": 7,
+          "localized_name": "Auto retry lip glitches",
+          "widget": {
+            "name": "auto_retry_lip_glitches"
           },
           "link": null
         }
       ],
-      "outputs": [
-        {
-          "localized_name": "видео",
-          "name": "video",
-          "type": "VIDEO",
-          "links": []
-        }
-      ],
-      "title": "Output Video (MP4)",
+      "outputs": [],
+      "title": "Lip Sync · Output MP4 (24 fps)",
       "properties": {
-        "Node name for S&R": "SaveVideo"
+        "Node name for S&R": "Drama3LipSyncVideo"
       },
       "widgets_values": [
-        "Drama3_T8/output_video",
-        "mp4",
-        "auto",
-        "auto"
+        0.5,
+        0.5,
+        "Drama3_T8/output_lipsync",
+        0.25,
+        true
       ],
       "widgets_values_named": {
-        "filename_prefix": "Drama3_T8/output_video",
-        "format": "mp4",
-        "format.codec": "auto",
-        "codec": "auto"
+        "speaker_x": 0.5,
+        "speaker_y": 0.5,
+        "filename_prefix": "Drama3_T8/output_lipsync",
+        "latent_transition_seconds": 0.25,
+        "auto_retry_lip_glitches": true
       }
     },
     {
@@ -1200,10 +999,10 @@
         "Node name for S&R": "Note"
       },
       "widgets_values": [
-        "1. Choose a file in Source Video and click Transcribe. Copy words from Video Transcript.\n2. Enter one pair per row. Click Find Matches to check the time and surrounding words for each row.\n3. For repeated words, choose All matches or tick the desired occurrences. Click Replace to save one MP4.\nFor long videos, choose the same file in Long Video Audio Source and enable Use Audio-Only Decoding."
+        "1. Choose a file in Source Video and click Transcribe.\n2. Enter replacements and click Find Matches. Review the selected words or phrase boundaries.\n3. Click Replace to save the 24 fps lip-synced MP4 and edited FLAC. If needed, set speaker_x / speaker_y to the position of the speaking face (0 to 1)."
       ],
       "widgets_values_named": {
-        "text": "1. Choose a file in Source Video and click Transcribe. Copy words from Video Transcript.\n2. Enter one pair per row. Click Find Matches to check the time and surrounding words for each row.\n3. For repeated words, choose All matches or tick the desired occurrences. Click Replace to save one MP4.\nFor long videos, choose the same file in Long Video Audio Source and enable Use Audio-Only Decoding."
+        "text": "1. Choose a file in Source Video and click Transcribe.\n2. Enter replacements and click Find Matches. Review the selected words or phrase boundaries.\n3. Click Replace to save the 24 fps lip-synced MP4 and edited FLAC. If needed, set speaker_x / speaker_y to the position of the speaking face (0 to 1)."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1276,38 +1075,6 @@
       10,
       0,
       "VIDEO"
-    ],
-    [
-      4,
-      10,
-      1,
-      14,
-      0,
-      "AUDIO"
-    ],
-    [
-      5,
-      13,
-      0,
-      14,
-      1,
-      "AUDIO"
-    ],
-    [
-      6,
-      14,
-      0,
-      3,
-      1,
-      "AUDIO"
-    ],
-    [
-      7,
-      14,
-      0,
-      7,
-      0,
-      "AUDIO"
     ],
     [
       8,
@@ -1398,10 +1165,26 @@
       "FLOAT"
     ],
     [
+      6,
+      10,
+      0,
+      3,
+      1,
+      "AUDIO"
+    ],
+    [
+      7,
+      10,
+      0,
+      7,
+      0,
+      "AUDIO"
+    ],
+    [
       3,
       2,
       0,
-      11,
+      12,
       0,
       "VIDEO"
     ],
@@ -1409,17 +1192,17 @@
       18,
       3,
       0,
-      11,
-      2,
+      12,
+      1,
       "AUDIO"
     ],
     [
-      19,
-      11,
-      0,
+      21,
+      3,
+      2,
       12,
-      0,
-      "VIDEO"
+      2,
+      "STRING"
     ]
   ],
   "groups": [],

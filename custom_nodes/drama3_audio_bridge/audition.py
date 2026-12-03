@@ -21,9 +21,15 @@ async def audition(request):
         end = float(request.query["end"])
     except (KeyError, ValueError, OverflowError):
         raise web.HTTPBadRequest(text="Provide numeric start and end times.")
-    with sf.SoundFile(path) as audio:
+    try:
+        sound_file = sf.SoundFile(path)
+    except FileNotFoundError:
+        raise web.HTTPNotFound(text="Run Find Matches again to prepare the original audio.") from None
+    except (sf.LibsndfileError, OSError) as exc:
+        raise web.HTTPInternalServerError(text=f"Could not read prepared audio preview: {exc}") from exc
+    with sound_file as audio:
         rate, channels = audio.samplerate, audio.channels
-        if not (math.isfinite(end) and 0 <= start < end <= (audio.frames + 0.5) / rate):
+        if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end <= (audio.frames + 0.5) / rate):
             raise web.HTTPBadRequest(text="The selection must be inside the source clip.")
         first, last = round(start * rate), min(audio.frames, round(end * rate))
         block = channels * 2
@@ -42,8 +48,11 @@ async def audition(request):
             await response.write(header)
             while audio.tell() < last:
                 frames = min(32768, last - audio.tell())
-                await response.write(bytes(audio.buffer_read(frames, dtype="int16")))
+                chunk = bytes(audio.buffer_read(frames, dtype="int16"))
+                if not chunk:
+                    break
+                await response.write(chunk)
             await response.write_eof()
-        except ConnectionResetError:
+        except (ConnectionResetError, BrokenPipeError):
             pass  # The user stopped playback or selected another interval.
         return response

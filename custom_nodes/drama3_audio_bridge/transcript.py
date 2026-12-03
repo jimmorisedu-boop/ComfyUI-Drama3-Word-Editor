@@ -1135,6 +1135,139 @@ def _range_override_values_equal(first, second, tolerance=1e-7):
         return False
 
 
+def _pause_plan_bounds(info):
+    """Return measured pause bounds for one phrase descriptor, if available.
+
+    ``_pause_edit_plans`` marks an actually grouped plan with the six-item
+    ``(..., "pause")`` shape.  Contextual fallbacks deliberately keep their
+    narrow word window, so they must not be widened merely because a saved
+    range override exists.  Keeping this check next to range-override
+    handling makes the distinction explicit and keeps Word context behavior
+    unchanged.
+    """
+    if not isinstance(info, dict):
+        return None
+    plan = info.get("plan")
+    if not isinstance(plan, (tuple, list)) or len(plan) != 6 or plan[5] != "pause":
+        return None
+    try:
+        start, end = float(plan[0]), float(plan[1])
+    except (TypeError, ValueError, IndexError):
+        return None
+    if not (isfinite(start) and isfinite(end) and 0 <= start < end):
+        return None
+    return start, end
+
+
+def _pause_override_snap(info, start, end):
+    """Snap an in-group manual range to its measured pause boundaries.
+
+    The timeline range is a useful phrase-selection hint, but the edit scope
+    promises a splice at quiet edges.  A range is therefore widened only when
+    it still contains the selected acoustic core and lies inside the measured
+    pause group.  Ranges outside that group are left untouched; silently
+    jumping to another quiet interval could consume an unrelated phrase.
+    """
+    bounds = _pause_plan_bounds(info)
+    if bounds is None:
+        return None
+    pause_start, pause_end = bounds
+    try:
+        start, end = float(start), float(end)
+    except (TypeError, ValueError):
+        return None
+    if not (isfinite(start) and isfinite(end) and start < end):
+        return None
+
+    # A hand-drawn range must cover the selected occurrence's acoustic core;
+    # otherwise it is a request for a different phrase, not a boundary hint.
+    if not _pause_override_contains_core(info, start, end):
+        return None
+
+    # Do not let a stale/manual interval leap across a neighboring pause.  A
+    # small tolerance absorbs JSON/UI rounding (the editor displays
+    # hundredths while the persisted range may contain sample-accurate values);
+    # the ASR matching tolerance is intentionally *not* reused here because
+    # 220 ms could hide an actual bordering phoneme.
+    tolerance = 0.025
+    if start < pause_start - tolerance or end > pause_end + tolerance:
+        return None
+    return pause_start, pause_end
+
+
+def _pause_override_contains_core(info, start, end):
+    """Return whether a manual interval contains a selected core midpoint."""
+    try:
+        start, end = float(start), float(end)
+    except (TypeError, ValueError):
+        return False
+    if not (isfinite(start) and isfinite(end) and start < end):
+        return False
+    for occurrence in info.get("occurrences") or ():
+        try:
+            core_start, core_end = occurrence["span"]
+            midpoint = (float(core_start) + float(core_end)) / 2.0
+        except (KeyError, TypeError, ValueError, IndexError):
+            continue
+        if start <= midpoint <= end:
+            return True
+    return False
+
+
+def _manual_phrase_preserves_context(transcript, info, phrase, start, end):
+    """Check that a literal phrase retains words outside the selected core.
+
+    Snapping a Pause-to-pause range can include leading/trailing words.  A
+    literal phrase override that contains only the originally selected word
+    would otherwise delete those words when the bridge replaces the wider
+    interval.  Require all unselected source tokens to remain, in order, while
+    allowing the selected token(s) themselves to change.
+    """
+    try:
+        first, last = _transcript_span_for_interval(
+            transcript,
+            info.get("alignment"),
+            start,
+            end,
+            fallback=(int(info.get("char_start", 0)), int(info.get("char_end", 0))),
+        )
+    except (TypeError, ValueError):
+        return False
+    if first >= last:
+        return False
+
+    selected_spans = []
+    for occurrence in info.get("occurrences") or ():
+        try:
+            selected_spans.append(tuple(int(value) for value in occurrence["match"].span()))
+        except (AttributeError, KeyError, TypeError, ValueError):
+            continue
+    required = []
+    for token in _token_spans(transcript):
+        if token.start() < first or token.end() > last:
+            continue
+        if any(token.start() < span_end and span_start < token.end()
+               for span_start, span_end in selected_spans):
+            continue
+        token_key = _spoken_key(token.group())
+        if token_key:
+            required.append(token_key[0])
+    if not required:
+        return True
+    available = list(_spoken_key(phrase))
+    cursor = 0
+    for expected in required:
+        try:
+            cursor = available.index(expected, cursor) + 1
+        except ValueError:
+            return False
+    # Keep at least one literal token for each selected occurrence.  Besides
+    # catching an omitted bordering repeat (``target target`` → ``target``),
+    # this still permits a multi-word selected phrase to be shortened while
+    # preserving every unselected context token.
+    return len(available) - len(required) >= max(1, len(selected_spans))
+
+
 def _range_override_duration(rows):
     """Return the common ASR duration used to validate persisted ranges."""
     durations = []
@@ -1314,6 +1447,7 @@ def _prepare_phrase_metadata(transcript, rows, word_times, edit_scope):
                 "char_start": int(char_start),
                 "char_end": int(char_end),
                 "source_text": source_text,
+                "alignment": alignment,
                 "scope": edit_scope,
                 "plan_context": plan_context,
                 "plan": chosen_plan,
@@ -1424,19 +1558,6 @@ def _prepare_phrase_metadata(transcript, rows, word_times, edit_scope):
         for span, replacement in selected_replacements.items()
     )
     replacement_starts = [item[0] for item in ordered_replacements]
-    for info in descriptors.values():
-        replacements = []
-        segment_start, segment_end = info["char_start"], info["char_end"]
-        left = bisect_left(replacement_starts, int(segment_start))
-        right = bisect_right(replacement_starts, int(segment_end))
-        for match_start, match_end, match, replacement in ordered_replacements[left:right]:
-            if match_end <= segment_end:
-                replacements.append((match, replacement))
-        info["phrase_text"] = (
-            _replace_match_text(transcript, segment_start, segment_end, replacements)
-            or info["source_text"]
-        )
-
     known_keys = set(descriptors)
     override_values = {}
     override_rows = {}
@@ -1522,14 +1643,81 @@ def _prepare_phrase_metadata(transcript, rows, word_times, edit_scope):
         effective_ranges[key] = first
 
     # Apply a valid override to every occurrence descriptor that carries the
-    # shared key.  The automatic fields remain available to the browser and
-    # phrase_key is never recomputed from the edited range.
-    for key, (start, end) in effective_ranges.items():
+    # shared key.  In Pause-to-pause mode the manual interval is a selection
+    # hint: when it stays within the same measured pause group, expose the
+    # actual quiet boundaries to the bridge.  The original range remains in
+    # ``row.range_overrides`` so the stable phrase identity and persisted UI
+    # intent survive a round trip.
+    for key, (start, end) in tuple(effective_ranges.items()):
         info = descriptors.get(key)
         if info is None:
             continue
+        raw_start, raw_end = float(start), float(end)
+        snapped = _pause_override_snap(info, raw_start, raw_end) if edit_scope == EDIT_SCOPE_PAUSE else None
+        pause_bounds = _pause_plan_bounds(info) if edit_scope == EDIT_SCOPE_PAUSE else None
+        if pause_bounds is not None and snapped is None:
+            # A Pause-to-pause override that excludes the selected core or
+            # leaps beyond its measured group would splice an unrelated
+            # phrase.  Keep the raw value for diagnostics, but stop before the
+            # bridge can render it and tell the editor how to recover.
+            if not _pause_override_contains_core(info, raw_start, raw_end):
+                message = (
+                    f"Pause-to-pause range for segment {key!r} must include "
+                    "the selected spoken core."
+                )
+            else:
+                message = (
+                    f"Pause-to-pause range for segment {key!r} must stay within "
+                    f"the measured quiet group ({pause_bounds[0]:.3f}–{pause_bounds[1]:.3f} s)."
+                )
+            for row in range_rows.get(key, ()):
+                _append_row_error(row, message)
+        if snapped is not None:
+            start, end = snapped
+            effective_ranges[key] = (float(start), float(end))
+            # A literal phrase is strict: if widening to a measured pause
+            # would drop a bordering source word, fail this row explicitly
+            # instead of silently deleting it in the bridge compositor.
+            phrase_values = override_values.get(key) or ()
+            if phrase_values and not any(
+                _manual_phrase_preserves_context(transcript, info, phrase, start, end)
+                for phrase in phrase_values
+            ):
+                message = (
+                    f"Pause-to-pause range for segment {key!r} expands to "
+                    f"{start:.3f}–{end:.3f} s; edit the literal phrase to keep "
+                    "the bordering words, or choose Word context."
+                )
+                for row in range_rows.get(key, ()):
+                    _append_row_error(row, message)
+                # Keep the effective bounds on the descriptor for diagnostics,
+                # but the row error prevents a render until the phrase is
+                # made explicit and context-safe.
         info["phrase_start"] = float(start)
         info["phrase_end"] = float(end)
+        if info.get("alignment") and not _range_override_values_equal(
+            (start, end), (info["auto_start"], info["auto_end"])
+        ):
+            first, last = _transcript_span_for_interval(transcript, info["alignment"], start, end)
+            # Keep the user's literal phrase authoritative. For an inferred
+            # phrase, every selected substitution must fit in the timed text.
+            if key not in override_values and any(
+                occ["match"].span() in selected_replacements
+                and not (first <= occ["match"].start() and occ["match"].end() <= last)
+                for occ in info["occurrences"]
+            ):
+                for row in range_rows[key]:
+                    _append_row_error(row, "Include the selected words in the interval or enter a custom generated phrase.")
+            if first < last:
+                info["char_start"], info["char_end"] = _expand_outer_quotes(transcript, first, last)
+
+    for info in descriptors.values():
+        first, last = info["char_start"], info["char_end"]
+        left = bisect_left(replacement_starts, first)
+        right = bisect_left(replacement_starts, last)
+        replacements = [(match, value) for _, end, match, value in ordered_replacements[left:right]
+                        if end <= last]
+        info["phrase_text"] = _replace_match_text(transcript, first, last, replacements) or info["source_text"]
 
     # A custom interval must not steal another occurrence's samples.  Check
     # selected ranges against every known automatic occurrence (including
@@ -1669,10 +1857,13 @@ def trim_generated_context(source, start, end, generated, rate, expected_phrase)
     total_samples = generated.shape[-1]
     if total_samples == 0:
         return generated
+    generated_cpu = generated.detach().to(device="cpu", dtype=torch.float32).contiguous()
+    if generated_cpu.ndim == 1:
+        generated_cpu = generated_cpu.unsqueeze(0)
     context = round(1.25 * rate)
-    before = source[:, max(0, start - context):start].mean(dim=0, keepdim=True)
-    after = source[:, end:end + context].mean(dim=0, keepdim=True)
-    probe = torch.cat((before, generated, after), dim=-1)
+    before = source[:, max(0, start - context):start].mean(dim=0, keepdim=True).to(device="cpu", dtype=torch.float32)
+    after = source[:, end:end + context].mean(dim=0, keepdim=True).to(device="cpu", dtype=torch.float32)
+    probe = torch.cat((before, generated_cpu, after), dim=-1)
     words = tuple(_transcribe_wave(probe, rate)["raw"].words or ())
     pattern = _phrase_pattern(expected_phrase)
     origin = before.shape[-1] / rate
@@ -1708,10 +1899,22 @@ class Drama3GigaAMTranscribe(io.ComfyNode):
 
     @classmethod
     def execute(cls, audio):
+        if not isinstance(audio, dict) or "waveform" not in audio or "sample_rate" not in audio:
+            raise ValueError("GigaAM-v4 expects a ComfyUI AUDIO object with waveform and sample_rate")
         wave = audio["waveform"]
         sample_rate = audio["sample_rate"]
-        if wave.ndim != 3 or wave.shape[0] != 1 or wave.shape[-1] == 0:
+        if (
+            not isinstance(wave, torch.Tensor)
+            or wave.ndim != 3
+            or wave.shape[0] != 1
+            or wave.shape[1] < 1
+            or wave.shape[-1] == 0
+        ):
             raise ValueError("GigaAM-v4 expects one nonempty audio clip")
+        if type(sample_rate) is not int or not 1_000 <= sample_rate <= 192_000:
+            raise ValueError("GigaAM-v4 received an invalid sample_rate")
+        if not torch.isfinite(wave).all():
+            raise ValueError("GigaAM-v4 input audio contains NaN or infinity")
         result = _transcribe_wave(wave[0], sample_rate)
         times = {head: tuple(item.words or ()) for head, item in result.items()}
         times["duration"] = wave.shape[-1] / sample_rate
@@ -1946,13 +2149,14 @@ def _batch_matches(transcript, rows_input, word_times, mode, occurrence, edit_sc
             resolved.append(row)
             continue
 
-        matches = list(_phrase_pattern(find).finditer(transcript))
+        pattern = _phrase_pattern(find)
+        matches = list(pattern.finditer(transcript))
         row_matches = []
         spans = None
         alignment = None
         if matches and word_times is not None:
             try:
-                alignment = _alignment_data(_phrase_pattern(find), word_times, len(matches))
+                alignment = _alignment_data(pattern, word_times, len(matches))
                 spans = alignment["spans"]
             except ValueError as exc:
                 row["error"] = str(exc)
@@ -2185,6 +2389,14 @@ def _force_manual_phrase_plans(plan, specs, edit_scope):
             start, end = auto_start, auto_end
         else:
             start, end = float(range_override[0]), float(range_override[1])
+            if edit_scope == EDIT_SCOPE_PAUSE:
+                # Keep the planner safe when called directly (for example by
+                # a legacy/plugin boundary that bypasses metadata enrichment):
+                # a manual in-group hint still resolves to measured pause
+                # edges before the strict bridge tuple is emitted.
+                snapped = _pause_override_snap(info, start, end)
+                if snapped is not None:
+                    start, end = snapped
         expected = _spoken_phrase(phrase)
         if not expected:
             continue

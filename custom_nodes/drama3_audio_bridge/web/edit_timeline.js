@@ -327,6 +327,7 @@ export function createEditTimeline(options = {}) {
   let audioStopTimer = 0;
   let audioUsingSlicedPreview = false;
   let audioCutoffTime = 0;
+  let clearAudioReadyListeners = null;
   const scheduleFrame = callback => typeof window.requestAnimationFrame === "function"
     ? window.requestAnimationFrame(callback)
     : window.setTimeout(callback, 0);
@@ -597,6 +598,8 @@ export function createEditTimeline(options = {}) {
 
   function stopPlayback() {
     audioPlaybackToken += 1;
+    clearAudioReadyListeners?.();
+    clearAudioReadyListeners = null;
     if (audioStopTimer) {
       window.clearTimeout(audioStopTimer);
       audioStopTimer = 0;
@@ -1240,6 +1243,8 @@ export function createEditTimeline(options = {}) {
       const begin = () => {
         if (started || disposed || token !== audioPlaybackToken) return;
         started = true;
+        clearAudioReadyListeners?.();
+        clearAudioReadyListeners = null;
         try { audio.currentTime = sliced ? 0 : start; } catch { /* wait for metadata */ }
         const playPromise = audio.play?.();
         if (playPromise && typeof playPromise.catch === "function") {
@@ -1257,8 +1262,13 @@ export function createEditTimeline(options = {}) {
           }, Math.ceil(length * 1000) + 180);
         }
       };
-      audio.addEventListener("loadedmetadata", begin, { once: true });
-      audio.addEventListener("canplay", begin, { once: true });
+      const onReady = () => begin();
+      audio.addEventListener("loadedmetadata", onReady, { once: true });
+      audio.addEventListener("canplay", onReady, { once: true });
+      clearAudioReadyListeners = () => {
+        audio.removeEventListener("loadedmetadata", onReady);
+        audio.removeEventListener("canplay", onReady);
+      };
       audio.src = endpoint;
       audio.load?.();
       if (audio.readyState >= 1 || audio.readyState == null) begin();
@@ -1378,7 +1388,9 @@ export function createEditTimeline(options = {}) {
   listen(editButton, "click", editSelected);
   listen(dialog, "cancel", event => {
     event.preventDefault();
-    closeDialog();
+    if (rangeDrag) cancelRangeDrag();
+    else if (rangeInputDirty) cancelInputRange();
+    else closeDialog();
   });
   listen(dialog, "close", () => stopPlayback());
   listen(dialog, "click", event => {
@@ -1415,11 +1427,11 @@ export function createEditTimeline(options = {}) {
   });
   listen(startInput, "keydown", event => {
     if (event.key === "Enter") { event.preventDefault(); commitInputRange("start"); }
-    else if (event.key === "Escape") { event.preventDefault(); cancelInputRange(); }
+    else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelInputRange(); }
   });
   listen(endInput, "keydown", event => {
     if (event.key === "Enter") { event.preventDefault(); commitInputRange("end"); }
-    else if (event.key === "Escape") { event.preventDefault(); cancelInputRange(); }
+    else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelInputRange(); }
   });
   listen(audio, "error", () => {
     if (!disposed) {
