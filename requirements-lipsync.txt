@@ -1,0 +1,8 @@
+# Extra packages required for Drama3LipSyncVideo (MiniMax H3 face tracking, crop/stitch,
+# SAM3 segmentation wrapper dependencies, and automatic bilabial/texture glitch retry).
+opencv-python>=4.10
+facexlib>=0.3.0
+ultralytics>=8.0
+insightface>=0.7.3
+onnxruntime>=1.20
+av>=14.0

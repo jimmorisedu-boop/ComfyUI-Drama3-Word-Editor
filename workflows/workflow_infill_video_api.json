@@ -1,0 +1,114 @@
+{
+  "1": {
+    "class_type": "T8DramaLoader",
+    "inputs": {
+      "model": "drama3-t8-w4a8.safetensors",
+      "codec": "drama3-codec.safetensors",
+      "expert_cache_gb": 4.0,
+      "gdn_backend": "torch",
+      "model_path": "",
+      "codec_path": "",
+      "text_head_path": "diffusion_models/drama3-text-head.safetensors",
+      "line_head_path": "diffusion_models/drama3-line-head.safetensors",
+      "scene_head_mode": "compact",
+      "moe_backend": "auto",
+      "cuda_graph": false,
+      "expert_placement": "ram"
+    }
+  },
+  "2": {
+    "class_type": "LoadVideo",
+    "inputs": {
+      "file": "input.mp4",
+      "video-preview": ""
+    }
+  },
+  "10": {
+    "class_type": "Drama3ExtractVideoAudio",
+    "inputs": {
+      "video": ["2", 0]
+    }
+  },
+  "7": {
+    "class_type": "Drama3GigaAMTranscribe",
+    "inputs": {
+      "audio": ["10", 0]
+    }
+  },
+  "8": {
+    "class_type": "Drama3ReplaceTranscriptWord",
+    "inputs": {
+      "original_word": "сигнал",
+      "replacement_word": "объект",
+      "occurrence": "last",
+      "selection": "",
+      "mode": "Заменить",
+      "replacements_json": "[{\"find\": \"сигнал\", \"replace\": \"объект\", \"selection\": \"\"}]",
+      "edit_scope": "Word context",
+      "transcript": ["7", 0],
+      "word_times": ["7", 1]
+    }
+  },
+  "9": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": ["7", 0]
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": ["8", 3]
+    }
+  },
+  "15": {
+    "class_type": "PrimitiveFloat",
+    "inputs": {
+      "value": 0.04
+    }
+  },
+  "3": {
+    "class_type": "Drama3StereoInfillBridge",
+    "inputs": {
+      "target_transcript": ["8", 0],
+      "start_seconds": ["8", 1],
+      "end_seconds": ["8", 2],
+      "duration_frames": 0,
+      "seed": 2026,
+      "temperature": 0.7,
+      "top_p": 0.7,
+      "top_k": 30,
+      "max_frames": 300,
+      "seed_text": "",
+      "target_speaker": "auto",
+      "preserve_duration": true,
+      "trim_generated_start_seconds": 0.0,
+      "splice_preroll_seconds": ["15", 0],
+      "target_duration": true,
+      "engine": ["1", 0],
+      "audio": ["10", 0],
+      "replacement_phrase": ["8", 4],
+      "edit_plan": ["8", 5]
+    }
+  },
+  "4": {
+    "class_type": "SaveAudio",
+    "inputs": {
+      "filename_prefix": "Drama3_T8/output_audio",
+      "audio": ["3", 0]
+    }
+  },
+  "12": {
+    "class_type": "Drama3LipSyncVideo",
+    "inputs": {
+      "speaker_x": 0.5,
+      "speaker_y": 0.5,
+      "filename_prefix": "Drama3_T8/output_lipsync",
+      "latent_transition_seconds": 0.25,
+      "auto_retry_lip_glitches": true,
+      "video": ["2", 0],
+      "audio": ["3", 0],
+      "applied_edits": ["3", 2]
+    }
+  }
+}

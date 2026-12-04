@@ -1,0 +1,1167 @@
+{
+  "id": "a7b4f2d1-9c3e-4b0e-8b5d-3e8f1a2d9012",
+  "revision": 2,
+  "last_node_id": 15,
+  "last_link_id": 20,
+  "nodes": [
+    {
+      "id": 2,
+      "type": "LoadVideo",
+      "pos": [
+        35,
+        165
+      ],
+      "size": [
+        350,
+        285
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "файл",
+          "name": "file",
+          "type": "COMBO",
+          "widget": {
+            "name": "file"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "выберите файл для загрузки",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "ВИДЕО",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            2,
+            3
+          ]
+        }
+      ],
+      "title": "Source Video",
+      "properties": {
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "input.mp4",
+        "image"
+      ],
+      "widgets_values_named": {
+        "file": "input.mp4",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 10,
+      "type": "Drama3ExtractVideoAudio",
+      "pos": [
+        1540,
+        70
+      ],
+      "size": [
+        350,
+        110
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "видео",
+          "name": "video",
+          "type": "VIDEO",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            6,
+            7
+          ]
+        }
+      ],
+      "title": "Source Audio",
+      "properties": {
+        "Node name for S&R": "Drama3ExtractVideoAudio"
+      }
+    },
+    {
+      "id": 7,
+      "type": "Drama3GigaAMTranscribe",
+      "pos": [
+        425,
+        980
+      ],
+      "size": [
+        395,
+        115
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "transcript",
+          "name": "transcript",
+          "type": "STRING",
+          "links": [
+            8,
+            9
+          ]
+        },
+        {
+          "localized_name": "word timestamps",
+          "name": "word timestamps",
+          "type": "DRAMA3_ASR_WORD_TIMES",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "title": "GigaAM v4 Transcription",
+      "properties": {
+        "Node name for S&R": "Drama3GigaAMTranscribe"
+      }
+    },
+    {
+      "id": 9,
+      "type": "PreviewAny",
+      "pos": [
+        1045,
+        165
+      ],
+      "size": [
+        440,
+        320
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "источник",
+          "name": "source",
+          "type": "*",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "СТРОКА",
+          "name": "STRING",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Video Transcript",
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 8,
+      "type": "Drama3ReplaceTranscriptWord",
+      "pos": [
+        425,
+        165
+      ],
+      "size": [
+        575,
+        505
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "transcript",
+          "name": "transcript",
+          "type": "STRING",
+          "link": 8
+        },
+        {
+          "localized_name": "word_times",
+          "name": "word_times",
+          "shape": 7,
+          "type": "DRAMA3_ASR_WORD_TIMES",
+          "link": 10
+        },
+        {
+          "localized_name": "Find",
+          "name": "original_word",
+          "type": "STRING",
+          "widget": {
+            "name": "original_word"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Replace with",
+          "name": "replacement_word",
+          "type": "STRING",
+          "widget": {
+            "name": "replacement_word"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "occurrence",
+          "name": "occurrence",
+          "type": "COMBO",
+          "widget": {
+            "name": "occurrence"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Match numbers",
+          "name": "selection",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "selection"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Action",
+          "name": "mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Replacements",
+          "name": "replacements_json",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "replacements_json"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Edit scope",
+          "name": "edit_scope",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "edit_scope"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "revised transcript",
+          "name": "revised transcript",
+          "type": "STRING",
+          "links": [
+            11
+          ]
+        },
+        {
+          "localized_name": "start (s)",
+          "name": "start (s)",
+          "type": "FLOAT",
+          "links": [
+            12
+          ]
+        },
+        {
+          "localized_name": "end (s)",
+          "name": "end (s)",
+          "type": "FLOAT",
+          "links": [
+            13
+          ]
+        },
+        {
+          "localized_name": "edit preview",
+          "name": "edit preview",
+          "type": "STRING",
+          "links": [
+            14
+          ]
+        },
+        {
+          "localized_name": "replacement phrase",
+          "name": "replacement phrase",
+          "type": "STRING",
+          "links": [
+            15
+          ]
+        },
+        {
+          "localized_name": "word edit plan",
+          "name": "word edit plan",
+          "type": "DRAMA3_WORD_EDIT_PLAN",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "title": "Word Editor",
+      "properties": {
+        "Node name for S&R": "Drama3ReplaceTranscriptWord",
+        "drama3_word_actions": true,
+        "drama3_target_duration": true,
+        "drama3_edit_scope": "Pause to pause"
+      },
+      "widgets_values": [
+        "",
+        "",
+        "last",
+        "",
+        "Расшифровать",
+        "[{\"find\":\"\",\"replace\":\"\",\"selection\":\"\"}]",
+        "Pause to pause"
+      ],
+      "widgets_values_named": {
+        "original_word": "",
+        "replacement_word": "",
+        "occurrence": "last",
+        "selection": "",
+        "mode": "Расшифровать",
+        "replacements_json": "[{\"find\":\"\",\"replace\":\"\",\"selection\":\"\"}]",
+        "edit_scope": "Pause to pause"
+      }
+    },
+    {
+      "id": 5,
+      "type": "PreviewAny",
+      "pos": [
+        425,
+        720
+      ],
+      "size": [
+        575,
+        210
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "источник",
+          "name": "source",
+          "type": "*",
+          "link": 14
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "СТРОКА",
+          "name": "STRING",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Matches and Status",
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 1,
+      "type": "T8DramaLoader",
+      "pos": [
+        1540,
+        165
+      ],
+      "size": [
+        350,
+        430
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "COMBO",
+          "widget": {
+            "name": "model"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "codec",
+          "name": "codec",
+          "type": "COMBO",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "expert_cache_gb",
+          "name": "expert_cache_gb",
+          "type": "FLOAT",
+          "widget": {
+            "name": "expert_cache_gb"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "gdn_backend",
+          "name": "gdn_backend",
+          "type": "COMBO",
+          "widget": {
+            "name": "gdn_backend"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "model_path",
+          "name": "model_path",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "model_path"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "codec_path",
+          "name": "codec_path",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "codec_path"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "text_head_path",
+          "name": "text_head_path",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "text_head_path"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "line_head_path",
+          "name": "line_head_path",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "line_head_path"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scene_head_mode",
+          "name": "scene_head_mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "scene_head_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "moe_backend",
+          "name": "moe_backend",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "moe_backend"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cuda_graph",
+          "name": "cuda_graph",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "cuda_graph"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "expert_placement",
+          "name": "expert_placement",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "expert_placement"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "DRAMA3_T8_ENGINE",
+          "name": "DRAMA3_T8_ENGINE",
+          "type": "DRAMA3_T8_ENGINE",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "title": "Drama 3 Model",
+      "properties": {
+        "Node name for S&R": "T8DramaLoader"
+      },
+      "widgets_values": [
+        "drama3-t8-w4a8.safetensors",
+        "drama3-codec.safetensors",
+        4,
+        "torch",
+        "",
+        "",
+        "diffusion_models/drama3-text-head.safetensors",
+        "diffusion_models/drama3-line-head.safetensors",
+        "compact",
+        "auto",
+        false,
+        "ram"
+      ],
+      "widgets_values_named": {
+        "model": "drama3-t8-w4a8.safetensors",
+        "codec": "drama3-codec.safetensors",
+        "expert_cache_gb": 4,
+        "gdn_backend": "torch",
+        "model_path": "",
+        "codec_path": "",
+        "text_head_path": "diffusion_models/drama3-text-head.safetensors",
+        "line_head_path": "diffusion_models/drama3-line-head.safetensors",
+        "scene_head_mode": "compact",
+        "moe_backend": "auto",
+        "cuda_graph": false,
+        "expert_placement": "ram"
+      }
+    },
+    {
+      "id": 3,
+      "type": "Drama3StereoInfillBridge",
+      "pos": [
+        1540,
+        265
+      ],
+      "size": [
+        350,
+        560
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "engine",
+          "name": "engine",
+          "type": "DRAMA3_T8_ENGINE",
+          "link": 1
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 6
+        },
+        {
+          "localized_name": "replacement_phrase",
+          "name": "replacement_phrase",
+          "shape": 7,
+          "type": "STRING",
+          "link": 15
+        },
+        {
+          "localized_name": "edit_plan",
+          "name": "edit_plan",
+          "shape": 7,
+          "type": "DRAMA3_WORD_EDIT_PLAN",
+          "link": 16
+        },
+        {
+          "localized_name": "target_transcript",
+          "name": "target_transcript",
+          "type": "STRING",
+          "widget": {
+            "name": "target_transcript"
+          },
+          "link": 11
+        },
+        {
+          "localized_name": "start_seconds",
+          "name": "start_seconds",
+          "type": "FLOAT",
+          "widget": {
+            "name": "start_seconds"
+          },
+          "link": 12
+        },
+        {
+          "localized_name": "end_seconds",
+          "name": "end_seconds",
+          "type": "FLOAT",
+          "widget": {
+            "name": "end_seconds"
+          },
+          "link": 13
+        },
+        {
+          "localized_name": "duration_frames",
+          "name": "duration_frames",
+          "type": "INT",
+          "widget": {
+            "name": "duration_frames"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "temperature",
+          "name": "temperature",
+          "type": "FLOAT",
+          "widget": {
+            "name": "temperature"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "top_p",
+          "name": "top_p",
+          "type": "FLOAT",
+          "widget": {
+            "name": "top_p"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "top_k",
+          "name": "top_k",
+          "type": "INT",
+          "widget": {
+            "name": "top_k"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "max_frames",
+          "name": "max_frames",
+          "type": "INT",
+          "widget": {
+            "name": "max_frames"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed_text",
+          "name": "seed_text",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "seed_text"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "target_speaker",
+          "name": "target_speaker",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "target_speaker"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preserve_duration",
+          "name": "preserve_duration",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "preserve_duration"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "trim_generated_start_seconds",
+          "name": "trim_generated_start_seconds",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "trim_generated_start_seconds"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "splice_preroll_seconds",
+          "name": "splice_preroll_seconds",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "splice_preroll_seconds"
+          },
+          "link": 20
+        },
+        {
+          "localized_name": "Target duration",
+          "name": "target_duration",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "target_duration"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "АУДИО",
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            17,
+            18
+          ]
+        },
+        {
+          "localized_name": "СТРОКА",
+          "name": "STRING",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "applied_edits",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Drama 3 Audio Edit",
+      "properties": {
+        "Node name for S&R": "Drama3StereoInfillBridge"
+      },
+      "widgets_values": [
+        "",
+        0.0,
+        0.0,
+        0,
+        2026,
+        "fixed",
+        0.7,
+        0.7,
+        30,
+        300,
+        "",
+        "auto",
+        true,
+        0,
+        0.04,
+        true
+      ],
+      "widgets_values_named": {
+        "target_transcript": "",
+        "start_seconds": 0.0,
+        "end_seconds": 0.0,
+        "duration_frames": 0,
+        "seed": 2026,
+        "control_after_generate": "fixed",
+        "temperature": 0.7,
+        "top_p": 0.7,
+        "top_k": 30,
+        "max_frames": 300,
+        "seed_text": "",
+        "target_speaker": "auto",
+        "preserve_duration": true,
+        "trim_generated_start_seconds": 0,
+        "splice_preroll_seconds": 0.04,
+        "target_duration": true
+      }
+    },
+    {
+      "id": 4,
+      "type": "SaveAudio",
+      "pos": [
+        1540,
+        500
+      ],
+      "size": [
+        350,
+        220
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "аудио",
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 17
+        },
+        {
+          "localized_name": "префикс_названия_файла",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "audioUI",
+          "name": "audioUI",
+          "type": "AUDIO_UI",
+          "widget": {
+            "name": "audioUI"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "аудио",
+          "name": "audio",
+          "type": "AUDIO",
+          "links": []
+        }
+      ],
+      "title": "Save FLAC",
+      "properties": {
+        "Node name for S&R": "SaveAudio"
+      },
+      "widgets_values": [
+        "Drama3_T8/output_audio"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "Drama3_T8/output_audio"
+      }
+    },
+    {
+      "id": 12,
+      "type": "Drama3SaveVideoWithAudio",
+      "pos": [
+        1045,
+        550
+      ],
+      "size": [
+        420,
+        120
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 3
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 18
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "filename_prefix"
+          }
+        }
+      ],
+      "outputs": [],
+      "title": "Output Video · Audio Remux (No Lip Sync)",
+      "properties": {
+        "Node name for S&R": "Drama3SaveVideoWithAudio"
+      },
+      "widgets_values": [
+        "Drama3_T8/output_audio_only"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "Drama3_T8/output_audio_only"
+      }
+    },
+    {
+      "id": 6,
+      "type": "Note",
+      "pos": [
+        35,
+        15
+      ],
+      "size": [
+        1450,
+        104
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "How to Use",
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Audio-only video workflow (NO H3 / SAM3 lip sync required — fast FFmpeg stream-copy remux).\n1. Choose a file in Source Video and click Transcribe.\n2. Enter replacements in Word Editor and click Find Matches.\n3. Click Replace to save the audio-replaced MP4 (stream-copied video) and edited FLAC."
+      ],
+      "widgets_values_named": {
+        "text": "Audio-only video workflow (NO H3 / SAM3 lip sync required — fast FFmpeg stream-copy remux).\n1. Choose a file in Source Video and click Transcribe.\n2. Enter replacements in Word Editor and click Find Matches.\n3. Click Replace to save the audio-replaced MP4 (stream-copied video) and edited FLAC."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 15,
+      "type": "PrimitiveFloat",
+      "pos": [
+        1540,
+        620
+      ],
+      "size": [
+        260,
+        58
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "значение",
+          "name": "value",
+          "type": "FLOAT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "ПЛАВАЮЩИЙ",
+          "name": "FLOAT",
+          "type": "FLOAT",
+          "links": [
+            20
+          ]
+        }
+      ],
+      "title": "Splice Preroll (s)",
+      "properties": {
+        "Node name for S&R": "PrimitiveFloat",
+        "precision": 2,
+        "round": 0.01,
+        "step": 0.01
+      },
+      "widgets_values": [
+        0.04
+      ],
+      "widgets_values_named": {
+        "value": 0.04
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      3,
+      0,
+      "DRAMA3_T8_ENGINE"
+    ],
+    [
+      2,
+      2,
+      0,
+      10,
+      0,
+      "VIDEO"
+    ],
+    [
+      8,
+      7,
+      0,
+      8,
+      0,
+      "STRING"
+    ],
+    [
+      9,
+      7,
+      0,
+      9,
+      0,
+      "STRING"
+    ],
+    [
+      10,
+      7,
+      1,
+      8,
+      1,
+      "DRAMA3_ASR_WORD_TIMES"
+    ],
+    [
+      14,
+      8,
+      3,
+      5,
+      0,
+      "STRING"
+    ],
+    [
+      15,
+      8,
+      4,
+      3,
+      2,
+      "STRING"
+    ],
+    [
+      17,
+      3,
+      0,
+      4,
+      0,
+      "AUDIO"
+    ],
+    [
+      11,
+      8,
+      0,
+      3,
+      4,
+      "STRING"
+    ],
+    [
+      12,
+      8,
+      1,
+      3,
+      5,
+      "FLOAT"
+    ],
+    [
+      13,
+      8,
+      2,
+      3,
+      6,
+      "FLOAT"
+    ],
+    [
+      16,
+      8,
+      5,
+      3,
+      3,
+      "DRAMA3_WORD_EDIT_PLAN"
+    ],
+    [
+      20,
+      15,
+      0,
+      3,
+      17,
+      "FLOAT"
+    ],
+    [
+      6,
+      10,
+      0,
+      3,
+      1,
+      "AUDIO"
+    ],
+    [
+      7,
+      10,
+      0,
+      7,
+      0,
+      "AUDIO"
+    ],
+    [
+      3,
+      2,
+      0,
+      12,
+      0,
+      "VIDEO"
+    ],
+    [
+      18,
+      3,
+      0,
+      12,
+      1,
+      "AUDIO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.67,
+      "offset": [
+        105,
+        124
+      ]
+    },
+    "drama3_bridge": {
+      "plugin_version": "v0.3.2",
+      "model": "drama3-t8-w4a8.safetensors",
+      "expert_cache_gb": 4,
+      "expert_placement": "ram"
+    }
+  },
+  "version": 0.4
+}

@@ -1,141 +1,297 @@
-# ComfyUI Drama 3 Word Editor
+# ComfyUI Drama 3 Word Editor & H3 Lip Sync
 
-Один воркфлоу для замены слов в видео. GigaAM v4 расшифровывает русскую речь, вы выбираете нужные вхождения, а Drama 3 генерирует речь для выбранных интервалов. На выходе — MP4 и отдельная дорожка FLAC.
+**Локальный текстовый редактор речи в видео для ComfyUI:** автоматическая расшифровка русской речи (**GigaAM v4**), визуальный выбор слов и пауз на таймлайне (**Word Editor**), точная генерация вставки голосом спикера (**Drama 3 T8**) и опциональный **нейросетевой липсинк губ (`MiniMax H3 + SAM3`, 24 fps)** с автоматической проверкой артефактов и смыкания русских губно-губных `/м/`, `/б/`, `/п/`.
 
-**[Скачать воркфлоу для ComfyUI](workflow_infill_video.json)** · **[Как пользоваться — пять шагов со скриншотами](docs/usage-ru.md)**
+Репозиторий вырос из минимального звукового инпейнта в законченный пайплайн для замены фраз в готовых видеороликах — как с полной перерисовкой артикуляции лица (`Lip Sync`), так и в быстром аудио-режиме без перекодирования видеопотока.
 
-[Установка на Windows](#установка-на-windows) · [Модели](#модели) · [Если что-то не заработало](#если-что-то-не-заработало)
+**[Основной воркфлоу: речь + липсинк H3](workflow_infill_video.json)** · **[Быстрый воркфлоу: только звук без H3](workflows/workflow_video_audio_only.json)** · **[API-граф для скриптов](workflows/workflow_infill_video_api.json)**  
+**[Справочник всех нод](docs/nodes-ru.md)** · **[Пошаговая инструкция со скриншотами](docs/usage-ru.md)** · **[Видеопримеры «Было → Стало»](#видеопримеры-было--стало)**
 
-![Видеограф ComfyUI с открытым примером замены](docs/images/overview.png)
+[Что нового](#что-нового-после-чистого-аудио-инпейнта) · [Установка с нуля](#установка-на-windows-под-ключ) · [Загрузка всех моделей](#модели-и-скрипты-загрузки) · [Две portable-сборки](#запуск-из-двух-portable-установок) · [Решение проблем](#если-что-то-не-заработало)
 
-## Установка на Windows
+---
 
-Понадобятся рабочая установка ComfyUI, Git, FFmpeg и около 28 ГБ на модели аудиоредактора и отдельный комплект моделей H3 для видео. Проверенная конфигурация — ComfyUI 0.46.0, плагин Drama 3 T8 v0.3.2, PyTorch 2.8 с CUDA 12.8, RTX 4080 SUPER с 16 ГБ видеопамяти и 64 ГБ оперативной памяти. [Скачать ComfyUI portable](https://docs.comfy.org/installation/comfyui_portable_windows) · [Git для Windows](https://git-scm.com/downloads/win) · [Сборки FFmpeg](https://ffmpeg.org/download.html)
+## Что нового после чистого аудио-инпейнта
 
-**Откуда выполнять команды.** В Проводнике откройте папку своей установки ComfyUI, в которой рядом лежат `main.py`, `custom_nodes` и `models`. В portable-сборке это внутренняя папка `ComfyUI`. Введите `powershell` в адресной строке Проводника и нажмите Enter. Выполняйте следующие шаги в этом окне. Все пути ниже отсчитываются от открытой папки.
+1. **Интеграция MiniMax H3 + SAM3 Lip Sync (`Drama3LipSyncVideo`):**
+   - Видео аккуратно нормализуется к постоянным `24 fps` только на длине клипа, а нейросеть перерисовывает **исключительно нижнюю часть лица внутри заменённых интервалов** (кроп `640×640`), оставляя остальной кадр и фон без потери качества.
+   - Автоматическая защита рук и телефона в кадре (`hand`, `telephone receiver` через `SAM3_VideoTrack`), восстановление маски губ по 68 лицевым ориентирам `1k3d68.onnx` при промахе сегментации и плавное смешивание латентов `Latent transition (s)` по краям склейки.
+2. **Автоповтор при артефактах губ и пропущенных `/м/`, `/б/`, `/п/` (`Auto retry lip glitches`):**
+   - После рендера результат проверяется на резкие скачки текстуры, а при установленных MFA + `parsing_bisenet.pth` + `1k3d68.onnx` — на реальное смыкание губ на русских би-лабиальных звуках (`[мбп]`). При дефекте фраза автоматически перегенерируется со сдвинутой сеткой H3 и контактным приором губ.
+3. **Удобный UI-редактор (`Word Editor` + `Timeline`):**
+   - Многострочные замены (`+ Add row`), выбор конкретных вхождений (`Auto` / `All matches` / `Choose…`), интерактивный таймлайн с прослушиванием исходника **Play selection**, ручное редактирование границ, редактор полной фразы **Generated phrase** и защита от дублирующихся слов на стыке (**Extend to…**).
+4. **Два готовых сценария и headless API:**
+   - Полный `workflow_infill_video.json` (Drama 3 + H3 Lip Sync) и лёгкий `workflows/workflow_video_audio_only.json` (`Drama3SaveVideoWithAudio`, без H3/SAM3/Qwen3VL), а также готовый API-шаблон `workflows/workflow_infill_video_api.json`.
+5. **Поддержка portable-установок:**
+   - Скрипт [`start_lipsync.ps1`](start_lipsync.ps1) объединяет два отдельных ComfyUI portable (среду Drama 3 и среду H3), а ноды `PortableDramaLoader` / `PortableDramaInfill` позволяют выносить генерацию Drama 3 в отдельный Python-воркер.
 
-### 1. Установите аудиоредактор и Drama 3
+---
 
-Для первой установки выполните обе команды. Если официальный T8 v0.3.2 уже установлен, пропустите первую команду. Если раньше вы вручную копировали папку `drama3_audio_bridge`, перед переходом на установку через Git перенесите старую копию за пределы `custom_nodes`, чтобы ComfyUI загрузил редактор один раз.
+## Видеопримеры «Было → Стало»
+
+Все 6 примеров ниже сняты на реальных длинных (`13 с`) фрагментах русскоязычных видео с RuTube: замена слова выполнена в середине живой фразы через `Word Editor` (`Word context`), видео прошло полный прогон `Drama 3 + H3 Lip Sync (24 fps)` и подтверждено обратной проверкой **GigaAM ASR**.
+
+![Сравнительный контактный лист «Было / Стало» на 6 русскоязычных роликах](docs/images/lipsync_ab_sheet.png)
+
+- **Сводный видеоролик «Было → Стало» (все 6 примеров подряд, 132.6 с, 1280×720 24 fps, со звуком и крупным планом губ `440×440`):**
+  - В репозитории: [`docs/videos/web6_all_ab_reel.mp4`](docs/videos/web6_all_ab_reel.mp4) (`23.45 MB`)
+  - Прямая ссылка / предпросмотр (GitHub Release `v0.4.0`): https://github.com/jimmorisedu-boop/ComfyUI-Drama3-Word-Editor/releases/download/v0.4.0/web6_all_ab_reel.mp4
+- **Видеогайд по интерфейсу `Word Editor` (68 с, 6 сцен от загрузки до готового MP4):**
+  - В репозитории: [`docs/videos/word_editor_ui_guide.mp4`](docs/videos/word_editor_ui_guide.mp4) (`6.52 MB`)
+  - Прямая ссылка (GitHub Release `v0.4.0`): https://github.com/jimmorisedu-boop/ComfyUI-Drama3-Word-Editor/releases/download/v0.4.0/word_editor_ui_guide.mp4
+
+| # | Ролик / спикер | Замена слова | Окно правки | Сравнение A/B в репозитории | ASR после рендера |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Татьяна Черниговская (`1280×720`) | `отдельная` → **`секретная`** | `5.56–8.18 с` | [`ab_01_chernigovskaya.mp4`](docs/videos/ab_01_chernigovskaya.mp4) | «Это вообще **секретная** тема…» |
+| 2 | Владимир Сурдин (`1920×1080`) | `сигнал` → **`объект`** | `8.80–10.62 с` | [`ab_02_surdin.mp4`](docs/videos/ab_02_surdin.mp4) | «Значит, и **объект** тоже наш…» |
+| 3 | Анастасия Герда (`1920×1080`) | `аварию` → **`историю`** | `5.10–7.66 с` | [`ab_03_gerda_podcast.mp4`](docs/videos/ab_03_gerda_podcast.mp4) | «…может попасть в **историю**…» |
+| 4 | Станислав Дробышевский (`1920×1080`) | `норку` → **`ямку`** | `9.88–11.40 с` | [`ab_04_drobyshevsky.mp4`](docs/videos/ab_04_drobyshevsky.mp4) | «…но опять же **ямку** не выкопаешь…» |
+| 5 | Марина Могилко (`1920×1080`) | `ютиться` → **`прятаться`** | `5.68–7.06 с` | [`ab_05_mogilko.mp4`](docs/videos/ab_05_mogilko.mp4) | «…надо как-то **прятаться** в номере…» |
+| 6 | Топа / Utopia Show (`1920×1008`) | `мракобесы` → **`фантазёры`** | `4.86–6.30 с` | [`ab_06_utopia.mp4`](docs/videos/ab_06_utopia.mp4) | «…как настоящие **фантазёры**…» |
+
+---
+
+## Новые ноды и воркфлоу
+
+### Воркфлоу
+
+| Файл | Назначение | Какие модели нужны | Выход |
+| --- | --- | --- | --- |
+| [`workflow_infill_video.json`](workflow_infill_video.json) | **Основной:** замена слов в речи + липсинк губ MiniMax H3 | Drama 3 + GigaAM v4 + MiniMax H3 + SAM3.1 + YOLO/FaceRefine | MP4 `24 fps` с липсинком + FLAC |
+| [`workflows/workflow_video_audio_only.json`](workflows/workflow_video_audio_only.json) | **Быстрый audio-only:** замена слов без H3 и перекодирования видео | Только Drama 3 + GigaAM v4 | MP4/MKV (stream-copy видео + новый звук) + FLAC |
+| [`workflows/workflow_infill_video_api.json`](workflows/workflow_infill_video_api.json) | **API Prompt:** готовый шаблон для `/prompt` (batch / CLI) | Drama 3 + GigaAM v4 + H3 | MP4 `24 fps` + FLAC |
+
+### Ноды пакета (`T8/Drama3/Bridge`)
+
+Подробное описание каждого порта, параметров и внутренней механики — в [`docs/nodes-ru.md`](docs/nodes-ru.md).
+
+| Node ID | Отображаемое имя | Роль в графе |
+| --- | --- | --- |
+| `Drama3ExtractVideoAudio` | `Drama 3 · Extract video audio` | Извлекает исходную аудиодорожку из `LoadVideo` без декодирования кадров |
+| `Drama3GigaAMTranscribe` | `Drama 3 · GigaAM transcribe` | Расшифровывает речь локально (CPU) через **GigaAM v4 RNNT** с таймингами каждого слова и авто-VAD |
+| `Drama3ReplaceTranscriptWord` | `Drama 3 · Replace word in transcript` | UI-виджет **Word Editor**: поиск/батч-замена слов, режимы `Pause to pause` и `Word context`, интерактивный `Timeline` |
+| `Drama3StereoInfillBridge` | `Drama 3 · Stereo infill bridge` | Точечная генерация замены через Drama 3 FIM с сохранением нетронутых участков исходника и формированием `applied_edits` |
+| `Drama3LipSyncVideo` | `Drama 3 · Lip sync applied edits (24 fps)` | Перевод в 24 fps, трекинг лица выбранного спикера (`speaker_x`/`speaker_y`), SAM3 маска с защитой рук/телефона, H3 рендер, авто-повтор дефектов |
+| `Drama3SaveVideoWithAudio` | `Drama 3 · Save video with audio` | Быстрая вклейка отредактированного звука без пересчёта видеопотока (MP4, фоллбэк в MKV) |
+| `T8DramaLoader` / `PortableDramaInfill` | `Drama 3 · Portable Model` | Запуск Drama 3 в изолированном portable Python-окружении через `user/drama3-portable.json` |
+
+---
+
+## Установка на Windows «под ключ»
+
+> **Рекомендуемая конфигурация:** Windows 10/11, **ComfyUI >= 0.46.0** (со встроенными `nodes_minimax_h3.py` и `nodes_sam3.py`), Git, FFmpeg (`ffmpeg` + `ffprobe` в `PATH`), PyTorch >= 2.8 (CUDA 12.8+), GPU ≥ 16 ГБ VRAM и ≥ 64 ГБ ОЗУ для полного режима с липсинком H3 (для `workflows/workflow_video_audio_only.json` достаточно ~28 ГБ места под Drama 3 + GigaAM и 8–12 ГБ VRAM).
+>
+> Скачать базовые инструменты: [ComfyUI portable](https://docs.comfy.org/installation/comfyui_portable_windows) · [Git для Windows](https://git-scm.com/downloads/win) · [Сборки FFmpeg](https://ffmpeg.org/download.html)
+
+**Откуда выполнять команды:** откройте в Проводнике внутреннюю папку вашей установки ComfyUI (`ComfyUI/`, где лежат `main.py`, `custom_nodes` и `models`), введите `powershell` в адресной строке и нажмите Enter. Все команды ниже выполняются относительно этой папки.
+
+### 1. Клонируйте расширения в `custom_nodes/`
+
+Обязательны для **любого** режима (`Drama 3` + наш `Word Editor`), а два пакета H3 нужны для **липсинка видео**:
 
 ```powershell
+# 1. Базовый плагин Drama 3 v0.3.2 и наш Word Editor (нужны всегда)
 git clone --branch v0.3.2 --depth 1 https://github.com/T8mars/Comfyui-Drama-3.git ./custom_nodes/ComfyUI-Drama3-T8
 git clone https://github.com/jimmorisedu-boop/ComfyUI-Drama3-Word-Editor.git ./custom_nodes/ComfyUI-Drama3-Word-Editor
+
+# 2. Ноды MiniMax H3 LongMedia и H3 FaceRefine (нужны для Lip Sync в workflow_infill_video.json)
+git clone https://github.com/vizart-vj/ComfyUI-MiniMax-H3-LongMedia.git ./custom_nodes/ComfyUI-MiniMax-H3-LongMedia
+git clone https://github.com/Carasibana/ComfyUI-H3-FaceRefine.git ./custom_nodes/ComfyUI-H3-FaceRefine
 ```
 
-ComfyUI загружает редактор прямо из клонированной папки. Там же лежит файл `workflow_infill_video.json`. Для обновления редактора выполните `git -C ./custom_nodes/ComfyUI-Drama3-Word-Editor pull --ff-only`, затем перезапустите ComfyUI.
+Для обновления нашего редактора позже:
+```powershell
+git -C ./custom_nodes/ComfyUI-Drama3-Word-Editor pull --ff-only
+```
 
-### 2. Установите зависимости в Python вашего ComfyUI
+> Если раньше вы вручную копировали папку `drama3_audio_bridge` в `custom_nodes/`, уберите старую копию за пределы `custom_nodes/`, чтобы ComfyUI загружал плагин один раз из `ComfyUI-Drama3-Word-Editor`.
 
-Выберите команду для своей установки и выполните её **один раз**.
+### 2. Установите Python-зависимости и FFmpeg
 
-**Windows portable** — берём интерпретатор из соседней папки `python_embeded`:
+Выберите свой Python (одна из двух строк):
 
 ```powershell
+# Для Windows portable:
 $Python = (Resolve-Path -LiteralPath '../python_embeded/python.exe').Path
+
+# Для системного Python / venv (если используете его вместо portable):
+# $Python = (Get-Command python -CommandType Application).Source
 ```
 
-**Обычная установка** — активируйте окружение, из которого запускаете ComfyUI, в текущем окне PowerShell:
+Установите зависимости:
 
 ```powershell
-$Python = (Get-Command python -CommandType Application).Source
-```
-
-Установите зависимости обоих расширений. Если уже установленный T8 лежит под другим именем, укажите его каталог в первой команде.
-
-```powershell
+# Базовые зависимости Drama 3 + Word Editor (аудио и ASR)
 & $Python -m pip install -r ./custom_nodes/ComfyUI-Drama3-T8/requirements.txt
 & $Python -m pip install -r ./custom_nodes/ComfyUI-Drama3-Word-Editor/requirements.txt
+
+# Дополнительно для H3 Lip Sync, трекинга лица и авто-проверки смыкания губ:
+& $Python -m pip install -r ./custom_nodes/ComfyUI-Drama3-Word-Editor/requirements-lipsync.txt
 ```
 
-GigaAM выполняет распознавание на CPU. Для работы с видео добавьте в `PATH` папку сборки FFmpeg, где лежат обе программы. Откройте PowerShell заново, если меняли `PATH`, и снова задайте `$Python` командой выше.
+Проверьте, что `ffmpeg` и `ffprobe` доступны из терминала:
 
 ```powershell
 ffmpeg -version
 ffprobe -version
 ```
 
-## Модели
+---
 
-Для Drama 3 нужны четыре файла (около 27,2 ГБ). Для GigaAM нужен снимок модели целиком (около 492 МБ), включая код модели, токенизаторы и VAD. Ниже указаны версии, использованные при проверке. [Файлы Drama 3](https://huggingface.co/t8star/Drama-3-Comfy/tree/a080194b4b525a4b49efdd6c3d78a11fef75e179) · [Файлы GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96)
+## Модели и скрипты загрузки
 
-| Что скачать | Куда положить в ComfyUI |
-| --- | --- |
-| `drama3-t8-w4a8.safetensors` | `models/diffusion_models/` |
-| `drama3-text-head.safetensors` | `models/diffusion_models/` |
-| `drama3-line-head.safetensors` | `models/diffusion_models/` |
-| `drama3-codec.safetensors` | `models/vae/` |
-| Содержимое снимка `ai-sage/GigaAM-v4` | `models/asr/GigaAM-v4-rnnt/` |
+### Таблица всех моделей
 
-Чтобы автоматически разложить файлы по этим папкам, вставьте блок целиком в то же окно PowerShell. При ручной загрузке используйте ссылки и таблицу выше.
+| Назначение | Репозиторий / источник | Файл(ы) | Папка в `ComfyUI/models/` |
+| --- | --- | --- | --- |
+| **Drama 3 LLM (аудио)** | [`t8star/Drama-3-Comfy`](https://huggingface.co/t8star/Drama-3-Comfy/tree/a080194b4b525a4b49efdd6c3d78a11fef75e179) | `drama3-t8-w4a8.safetensors`, `drama3-text-head.safetensors`, `drama3-line-head.safetensors` | `models/diffusion_models/` |
+| **Drama 3 Codec (аудио)** | [`t8star/Drama-3-Comfy`](https://huggingface.co/t8star/Drama-3-Comfy/tree/a080194b4b525a4b49efdd6c3d78a11fef75e179) | `drama3-codec.safetensors` | `models/vae/` |
+| **GigaAM v4 ASR (CPU)** | [`ai-sage/GigaAM-v4`](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96) | Весь снимок репозитория (`model.safetensors`, код, VAD, токенизатор) | `models/asr/GigaAM-v4-rnnt/` |
+| **MiniMax H3 DiT (видео)** | [`Comfy-Org/MiniMax-H3`](https://huggingface.co/Comfy-Org/MiniMax-H3) | `diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors` | `models/diffusion_models/Minimax/` |
+| **Qwen3-VL-32B H3 Encoder** | [`Comfy-Org/MiniMax-H3`](https://huggingface.co/Comfy-Org/MiniMax-H3) | `text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | `models/text_encoders/Minimax/` |
+| **MiniMax H3 Video & Audio VAE** | [`Comfy-Org/MiniMax-H3`](https://huggingface.co/Comfy-Org/MiniMax-H3) | `vae/minimax_h3_video_vae_fp16.safetensors`, `vae/minimax_h3_audio_vae_fp32.safetensors` | `models/vae/Minimax/` |
+| **SAM 3.1 (маски головы и рук)** | [`Comfy-Org/sam3.1`](https://huggingface.co/Comfy-Org/sam3.1) | `checkpoints/sam3.1_multiplex_fp16.safetensors` | `models/checkpoints/` |
+| **YOLOv8 Face Detector** | [`Bingsu/adetailer`](https://huggingface.co/Bingsu/adetailer) | `face_yolov8m.pt` | `models/ultralytics/bbox/` |
+| **68 лицевых ориентиров *(опц.)*** | [`public-data/insightface`](https://huggingface.co/public-data/insightface) | `models/buffalo_l/1k3d68.onnx` | `models/insightface/models/buffalo_l/` |
+| **BiSeNet парсер губ *(опц.)*** | [`facexlib v0.2.0`](https://github.com/xinntao/facexlib/releases/download/v0.2.0/parsing_bisenet.pth) | `parsing_bisenet.pth` | `models/face_parsing/` |
+
+### Готовый скрипт автоматической загрузки моделей (PowerShell)
+
+**Шаг А — Базовые модели для аудио-замены (~28 ГБ, обязательны):**
 
 ```powershell
 @'
 from huggingface_hub import hf_hub_download, snapshot_download
 
 revision = "a080194b4b525a4b49efdd6c3d78a11fef75e179"
-files = {
+for filename, folder in {
     "drama3-t8-w4a8.safetensors": "models/diffusion_models",
     "drama3-text-head.safetensors": "models/diffusion_models",
     "drama3-line-head.safetensors": "models/diffusion_models",
     "drama3-codec.safetensors": "models/vae",
-}
-for filename, folder in files.items():
-    hf_hub_download("t8star/Drama-3-Comfy", filename=filename,
-                    revision=revision, local_dir=folder)
+}.items():
+    hf_hub_download("t8star/Drama-3-Comfy", filename=filename, revision=revision, local_dir=folder)
 
-snapshot_download("ai-sage/GigaAM-v4",
-                  revision="9fe3ebf50c9e0cce5eed60d546938632238b6a96",
-                  local_dir="models/asr/GigaAM-v4-rnnt")
+snapshot_download(
+    "ai-sage/GigaAM-v4",
+    revision="9fe3ebf50c9e0cce5eed60d546938632238b6a96",
+    local_dir="models/asr/GigaAM-v4-rnnt",
+)
 '@ | & $Python -
 ```
 
-Перезапустите ComfyUI и обновите страницу браузера, чтобы загрузились ноды и редактор.
-
-## Липсинк H3
-
-Для рендера MP4 в той же установке ComfyUI должны работать узлы MiniMax H3, SAM3, H3 FaceRefine и MiniMax H3 LongMedia из графа `H3_Lips_Auto_SyncFix.json`. Файлы уже настроенной установки можно подключить через `extra_model_paths.yaml`. [H3 FaceRefine](https://github.com/Carasibana/ComfyUI-H3-FaceRefine) · [MiniMax H3 LongMedia](https://github.com/vizart-vj/ComfyUI-MiniMax-H3-LongMedia)
-
-| Каталог в `models/` | Файлы из исходного графа H3 |
-| --- | --- |
-| `diffusion_models/Minimax/` | `minimax_h3_ref2va_pruned_int8_convrot.safetensors` |
-| `text_encoders/Minimax/` | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` |
-| `vae/Minimax/` | `minimax_h3_video_vae_fp16.safetensors`, `minimax_h3_audio_vae_fp32.safetensors` |
-| `checkpoints/` | `sam3.1_multiplex_fp16.safetensors` |
-| `ultralytics/bbox/` | `face_yolov8m.pt` |
-
-Если Drama 3 и H3 установлены в двух Windows portable-сборках, редактор можно запустить прямо из этой папки. Скрипт подключает существующие ноды и модели к Python сборки Drama 3. Для путей по умолчанию достаточно команды `.\start_lipsync.ps1`. Для других каталогов укажите оба пути:
+**Шаг Б — Модели H3 Lip Sync, SAM3, детектор лиц и парсер губ (нужны для `workflow_infill_video.json`):**
 
 ```powershell
-.\start_lipsync.ps1 -DramaPortable 'E:/AI/ComfyUI-Drama3' -H3Comfy 'F:/AI/ComfyUI_art_v5_311/ComfyUI'
+@'
+import os, shutil, urllib.request
+from pathlib import Path
+from huggingface_hub import hf_hub_download
+
+def download_exact(repo, repo_file, target_dir):
+    os.makedirs(target_dir, exist_ok=True)
+    cached = hf_hub_download(repo, filename=repo_file)
+    dst = Path(target_dir) / Path(repo_file).name
+    if not dst.exists():
+        shutil.copy2(cached, dst)
+
+download_exact("Comfy-Org/MiniMax-H3", "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", "models/diffusion_models/Minimax")
+download_exact("Comfy-Org/MiniMax-H3", "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "models/text_encoders/Minimax")
+download_exact("Comfy-Org/MiniMax-H3", "vae/minimax_h3_video_vae_fp16.safetensors", "models/vae/Minimax")
+download_exact("Comfy-Org/MiniMax-H3", "vae/minimax_h3_audio_vae_fp32.safetensors", "models/vae/Minimax")
+download_exact("Comfy-Org/sam3.1", "checkpoints/sam3.1_multiplex_fp16.safetensors", "models/checkpoints")
+download_exact("Bingsu/adetailer", "face_yolov8m.pt", "models/ultralytics/bbox")
+
+# Опционально (для авто-ремонта маски нижней части лица и проверки /м/, /б/, /п/):
+download_exact("public-data/insightface", "models/buffalo_l/1k3d68.onnx", "models/insightface/models/buffalo_l")
+os.makedirs("models/face_parsing", exist_ok=True)
+bisenet_dst = Path("models/face_parsing/parsing_bisenet.pth")
+if not bisenet_dst.exists():
+    urllib.request.urlretrieve("https://github.com/xinntao/facexlib/releases/download/v0.2.0/parsing_bisenet.pth", bisenet_dst)
+'@ | & $Python -
 ```
 
-Нода **Lip Sync · Output MP4 (24 fps)** переводит видео в постоянные 24 кадра/с до трекинга лица. Она выбирает кадры по времени без смешивания. H3 обрабатывает лицо и сохраняет MP4 на этой же сетке. Звук сохраняет исходный темп. В этой ноде координаты **speaker_x** и **speaker_y** задают положение нужного лица в начале фрагмента. Значения от 0 до 1 отсчитываются слева и сверху. Оставьте **preserve_duration** включённым. H3 получает звук из готовой склейки, включая паузы и стыки. Параметр **Latent transition (s)** задаёт длительность входа и выхода внутри вставки. По умолчанию это 0,25 с с каждой стороны. Для короткой реплики переход автоматически сокращается. На границах H3 плавно смешивает латенты исходного лица и новой артикуляции до декодирования. За пределами вставок выбранные при переводе в 24 кадра/с кадры сохраняются без потерь. Это увеличивает размер MP4.
+### Настройка Montreal Forced Aligner (MFA) для проверки русских смычных `/м/`, `/б/`, `/п/` *(опционально)*
 
-Перед генерацией нода проверяет, накрывает ли маска губы выбранного человека. Если маска ушла на волосы или щёки, нода восстанавливает её по контуру нижней челюсти, носа и губ. Эта область используется и при генерации, и при вклейке. Маска перекрывающих лицо объектов продолжает действовать.
+Если установлен **MFA 3.x** (через `conda-forge` в `PATH` или через `pixi` в `%LOCALAPPDATA%/Drama3/mfa/pixi.toml`, на Linux — `~/.local/share/Drama3/mfa`), `Drama3LipSyncVideo` дополнительно проверяет реальное смыкание губ на согласных `[мбп]` по готовой звуковой дорожке:
 
-**Auto retry lip glitches** включён по умолчанию. После первого рендера нода проверяет скачки текстуры и смыкания губ на русских /м/, /б/ и /п/. Montreal Forced Aligner выравнивает текст с **готовой звуковой дорожкой**. Для старых манифестов и длинных записей GigaAM распознаёт дорожку с контекстом вокруг вставки. В проверку входят согласные внутри слов и мягкие варианты. Окно измерения включает кадр перед согласным и ограничено границами вставки.
+1. Скачайте [русскую акустическую модель (`russian_mfa` v3.1.0)](https://github.com/MontrealCorpusTools/mfa-models/releases/tag/acoustic-russian_mfa-v3.1.0) и [словарь произношений (`russian_mfa` v3.1.0)](https://github.com/MontrealCorpusTools/mfa-models/releases/tag/dictionary-russian_mfa-v3.1.0).
+2. Положите их под именами `russian_mfa.zip` и `russian_mfa.dict` в `%LOCALAPPDATA%\Drama3\mfa\` (путь можно переопределить переменной окружения `DRAMA3_MFA_HOME`).
+3. Если MFA или `parsing_bisenet.pth` не установлены, нода не падает — просто продолжает проверку по скачкам текстуры; если нет `1k3d68.onnx`, сохраняется первый проход H3.
 
-Нода измеряет просвет между внутренними краями губ на итоговом изображении. Порог смыкания составляет 2,5% ширины рта. Если парсер соединяет губы, а лицевые ориентиры всё ещё показывают открытый рот, дополнительная проверка измеряет ширину тёмной полосы между губами. Если просвет во всех кадрах окна составляет хотя бы 6%, нода отмечает пропуск. При промежуточном результате или недостатке данных она записывает неопределённый статус. При пропуске или скачке текстуры нода один раз перегенерирует фразу со сдвигом окна H3. Для пропущенного согласного входная поза текущего кадра подсказывает модели смыкание. Изображение проходит обычную генерацию и вклейку. Нода оценивает оба готовых прохода и выбирает фразу целиком. В консоли видны слово, время, покадровый просвет и выбор дубля. Если единственный повод для повтора — пропущенный согласный, принять повтор можно только после подтверждённого смыкания.
+---
 
-Для проверки нужны `models/insightface/models/buffalo_l/1k3d68.onnx`, `models/face_parsing/parsing_bisenet.pth` и Python-пакет `facexlib`. Установите MFA 3.x через conda-forge. Нода находит `mfa` в PATH или запускает готовое окружение Pixi из `%LOCALAPPDATA%/Drama3/mfa/pixi.toml`. Для Linux по умолчанию используется `~/.local/share/Drama3/mfa`. Разместите в этом каталоге [русскую акустическую модель](https://github.com/MontrealCorpusTools/mfa-models/releases/tag/acoustic-russian_mfa-v3.1.0) и [словарь](https://github.com/MontrealCorpusTools/mfa-models/releases/tag/dictionary-russian_mfa-v3.1.0) под именами `russian_mfa.zip` и `russian_mfa.dict`. Путь переопределяется через `DRAMA3_MFA_HOME`. При отсутствии MFA или парсера губ продолжается обычная проверка текстуры. При отсутствии модели ориентиров сохраняется первый проход.
+## Запуск из двух portable-установок
 
-## Как открыть воркфлоу
+Если Drama 3 и H3 уже стоят у вас в двух разных portable-сборках Windows, не нужно дублировать ~40 ГБ моделей — используйте скрипт [`start_lipsync.ps1`](start_lipsync.ps1) прямо из корня этого репозитория:
 
-Перетащите файл [workflow_infill_video.json](workflow_infill_video.json) в окно ComfyUI. В **Source Video** загрузите свой ролик со звуком. В **Word Editor** нажмите **Transcribe**, укажите замену и нажмите **Find Matches**. Выберите нужное вхождение и нажмите **Replace**. Готовый MP4 и дорожка FLAC появятся в `output/Drama3_T8/`.
+```powershell
+# С путями по умолчанию (E:/AI/ComfyUI-Drama3 и F:/AI/ComfyUI_art_v5_311/ComfyUI, порт 8215):
+.\start_lipsync.ps1
 
-[Пошаговая инструкция со скриншотами — выбор повторов, редактирование фразы и работа с таймлайном](docs/usage-ru.md)
+# Со своими путями и без автооткрытия браузера:
+.\start_lipsync.ps1 -DramaPortable 'E:/AI/ComfyUI-Drama3' -H3Comfy 'F:/AI/ComfyUI_art_v5_311/ComfyUI' -Port 8215 -NoBrowser
+```
 
-## Если что-то не заработало
+Скрипт генерирует временный `--extra-model-paths-config` (JSON/YAML) и запускает ComfyUI с белым списком нужных `custom_nodes` (`ComfyUI-Drama3-Word-Editor`, `ComfyUI-Drama3-T8`, `ComfyUI-H3-FaceRefine`, `ComfyUI-MiniMax-H3-LongMedia`).
+
+### Изолированный portable-воркер для старых версий ComfyUI
+
+Если ваш основной интерфейс ComfyUI работает на более старом ядре без поддержки новейших пакетов `Drama 3`, положите в `ComfyUI/user/drama3-portable.json` строку вида:
+
+```json
+{
+  "portable_root": "E:/AI/ComfyUI-Drama3"
+}
+```
+
+Тогда при загрузке расширения вместо `Drama3StereoInfillBridge` автоматически активируются `PortableDramaLoader` (`T8DramaLoader`) и `PortableDramaInfill`, перенаправляя генерацию аудио в отдельный подпроцесс `portable_worker.py`.
+
+---
+
+## Как пользоваться (кратко)
+
+1. Перетащите [`workflow_infill_video.json`](workflow_infill_video.json) (с липсинком) или [`workflows/workflow_video_audio_only.json`](workflows/workflow_video_audio_only.json) (только звук) в окно ComfyUI.
+2. В ноде **Source Video** загрузите видео со звуком (для H3 лучше 1 говорящий в кадре без резких склеек внутри заменяемой фразы).
+3. В **Word Editor** нажмите **Transcribe** → увидите расшифровку в **Video Transcript**.
+4. Введите **Find** → **Replace with** (при необходимости добавьте ещё строки через **+ Add row**) и нажмите **Find Matches**.
+   - Для цельной фразы от паузы до паузы выберите `Pause to pause`; для точной замены внутри длинного монолога — `Word context` с длиной фразы `~1–3.5 с` и контекстом хотя бы `1–3 с` до/после.
+   - Нажмите **Timeline**, чтобы сдвинуть белые ручки границ, прослушать исходник через **Play selection** и при необходимости поправить **Generated phrase**.
+5. При использовании **Lip Sync · Output MP4 (24 fps)** проверьте нормализованные координаты центра говорящего `speaker_x` и `speaker_y` (`0..1` слева/сверху), затем нажмите синюю кнопку **Replace**.
+6. Готовый MP4 и отдельная дорожка FLAC появятся в `output/Drama3_T8/`.
+
+Подробная иллюстрированная инструкция с разбором таймлайна и защиты от повтора слов — в [`docs/usage-ru.md`](docs/usage-ru.md).
+
+---
+
+## Практические советы и решение проблем
+
+### Советы для длинных видео и пакетного рендера
+- **Длина вставки:** оптимально выбирать реплики длительностью `1.0–3.5 с` близкого количества слогов. На слишком коротких окнах (`< 0.6 с`) слоги могут смазываться, а длинные пробросы середины незаконченного предложения без паузы в конце иногда заставляют модель «договаривать» до конца ролика.
+- **Память GPU/RAM на серии роликов (Windows, 16 ГБ VRAM / 64 ГБ RAM):** последовательная загрузка Qwen3-VL-32B, MiniMax H3, VideoVAE, Drama 3 и SAM 3.1 накапливает `PrivatePageCount` процесса ComfyUI. При прогоне нескольких H3-роликов подряд рекомендуется вызывать `POST /free` (`{"unload_models": true, "free_memory": true}`) между задачами либо перезапускать процесс раз в 1–2 тяжёлых клипа во избежание `tiled VAE OOM`.
+
+### Частые ошибки
 
 | Симптом | Что проверить |
 | --- | --- |
-| ComfyUI показывает отсутствующие ноды | Откройте консоль запуска. Проверьте установку расширений и зависимостей в Python, которым запускается ComfyUI. После установки перезапустите ComfyUI. |
-| Есть ноды, но нет трёх кнопок | Откройте именно `workflow_infill_video.json` и обновите страницу браузера. |
-| Загрузчик не видит Drama 3 | Сверьте имена и каталоги четырёх файлов с таблицей. В настройках загрузчика пути к двум heads начинаются с `diffusion_models/`. |
-| GigaAM сообщает о пропущенных файлах | Откройте `models/asr/GigaAM-v4-rnnt/`. Внутри должны лежать, в частности, `config.json`, `modeling_gigaam.py`, `model.safetensors` и оба файла VAD. При ручной распаковке проверьте уровень вложенности. |
-| В результатах поиска остался текст предыдущего видео | Выберите новый файл в **Source Video**, снова нажмите **Transcribe**, затем **Find Matches**. |
-| Сгенерированная фраза не прошла проверку | Прослушайте исходный интервал. Проверьте полный текст в **Edit phrase**, приблизьте границы к паузам или попробуйте другой seed. |
-| Не хватает памяти | В воркфлоу кэш экспертов равен 4 ГБ, размещение — RAM. Начните с короткого ролика и одной замены. |
+| ComfyUI показывает отсутствующие ноды | Проверьте все 4 папки в `custom_nodes/` и установку `requirements.txt` + `requirements-lipsync.txt` именно в Python вашего ComfyUI; перезапустите сервер. |
+| В ноде **Word Editor** нет 3 кнопок | Загрузите именно [`workflow_infill_video.json`](workflow_infill_video.json) (или [`workflows/workflow_video_audio_only.json`](workflows/workflow_video_audio_only.json)) и обновите страницу (`Ctrl+F5`). |
+| Загрузчик не видит Drama 3 | Сверьте имена 4 файлов в `models/diffusion_models/` и `models/vae/`. В полях `text_head_path` / `line_head_path` путь начинается с `diffusion_models/`. |
+| Ошибка `Missing <file>.safetensors in models/...` при липсинке | Проверьте подпапки `Minimax/` внутри `diffusion_models/`, `text_encoders/`, `vae/`, а также `checkpoints/sam3.1_multiplex_fp16.safetensors` и `ultralytics/bbox/face_yolov8m.pt`. |
+| GigaAM сообщает о пропущенных файлах | Откройте `models/asr/GigaAM-v4-rnnt/` — внутри без лишней вложенной папки должны лежать `config.json`, `modeling_gigaam.py`, `model.safetensors` и файлы VAD. |
+| Липсинк применился не на того человека в кадре | Уточните `speaker_x` и `speaker_y` (`0..1`) в ноде `Lip Sync · Output MP4 (24 fps)` точно по центру нужного лица. |
+| При замене слова фраза ускорилась или обрезалась | Выберите чуть более законченную фразу (`1.2–3.5 с`), переключитесь с `Pause to pause` на `Word context` и проверьте края на **Timeline**. |
 
-Версии и условия распространения зависимостей указаны в первоисточниках. [Плагин Drama 3 T8 v0.3.2](https://github.com/T8mars/Comfyui-Drama-3/tree/v0.3.2) · [Модель Drama 3](https://huggingface.co/t8star/Drama-3-Comfy) · [GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4)
+---
+
+## Тесты для разработчиков
+
+```powershell
+# Python unit & integration tests (36+ проверок: bridge, transcript, lip-retry, audition, workflows):
+& $Python -m pytest tests
+
+# Frontend JS tests (Word Editor DOMWidget layout, timeline listeners, boundary guard):
+node --test tests/test_web_frontend.mjs
+```
+
+Лицензии и первоисточники моделей и нод: [Drama 3 T8 v0.3.2](https://github.com/T8mars/Comfyui-Drama-3/tree/v0.3.2) · [Drama 3 Weights](https://huggingface.co/t8star/Drama-3-Comfy) · [GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4) · [MiniMax H3](https://huggingface.co/Comfy-Org/MiniMax-H3) · [ComfyUI-MiniMax-H3-LongMedia](https://github.com/vizart-vj/ComfyUI-MiniMax-H3-LongMedia) · [ComfyUI-H3-FaceRefine](https://github.com/Carasibana/ComfyUI-H3-FaceRefine)

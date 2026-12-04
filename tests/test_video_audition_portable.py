@@ -251,6 +251,46 @@ class PortableAndWorkflowTest(unittest.TestCase):
         entrypoint_ext = asyncio.run(comfy_entrypoint())
         self.assertIsInstance(entrypoint_ext, Drama3AudioBridgeExtension)
 
+    def test_audio_only_and_api_workflows_match_contract(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        audio_wf_path = repo_root / "workflows" / "workflow_video_audio_only.json"
+        audio_wf = json.loads(audio_wf_path.read_text(encoding="utf-8"))
+        nodes = {n["id"]: n for n in audio_wf["nodes"]}
+        links = {l[0]: l for l in audio_wf["links"]}
+        for lid, src_id, src_slot, dst_id, dst_slot, ltype in links.values():
+            self.assertIn(src_id, nodes)
+            self.assertIn(dst_id, nodes)
+            src_out = nodes[src_id]["outputs"][src_slot]
+            dst_in = nodes[dst_id]["inputs"][dst_slot]
+            self.assertIn(lid, src_out["links"])
+            self.assertEqual(dst_in["link"], lid)
+            self.assertEqual(src_out["type"], ltype)
+            self.assertIn(dst_in["type"], (ltype, "*"))
+        self.assertEqual(nodes[12]["type"], "Drama3SaveVideoWithAudio")
+        self.assertEqual(nodes[6]["widgets_values"][0], nodes[6]["widgets_values_named"]["text"])
+
+        api_wf_path = repo_root / "workflows" / "workflow_infill_video_api.json"
+        api_prompt = json.loads(api_wf_path.read_text(encoding="utf-8"))
+        required_types = {
+            "1": "T8DramaLoader",
+            "2": "LoadVideo",
+            "3": "Drama3StereoInfillBridge",
+            "4": "SaveAudio",
+            "5": "PreviewAny",
+            "7": "Drama3GigaAMTranscribe",
+            "8": "Drama3ReplaceTranscriptWord",
+            "9": "PreviewAny",
+            "10": "Drama3ExtractVideoAudio",
+            "12": "Drama3LipSyncVideo",
+            "15": "PrimitiveFloat",
+        }
+        for node_key, expected_type in required_types.items():
+            self.assertIn(node_key, api_prompt)
+            self.assertEqual(api_prompt[node_key]["class_type"], expected_type)
+            for inp_val in api_prompt[node_key]["inputs"].values():
+                if isinstance(inp_val, list) and len(inp_val) == 2 and isinstance(inp_val[0], str):
+                    self.assertIn(inp_val[0], api_prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
