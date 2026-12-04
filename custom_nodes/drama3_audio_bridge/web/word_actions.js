@@ -1027,9 +1027,19 @@ app.registerExtension({
     const saved = readRows(values.replacements_json.value, legacy);
     (saved.length ? saved : [{}]).forEach(row => addRow(row));
     root.append(tools, scroll, commandBar);
-    const widget = node.addDOMWidget("drama3_word_actions", "div", root, {
+    let widget;
+    widget = node.addDOMWidget("drama3_word_actions", "div", root, {
       serialize: false,
+      hideInPanel: true,
+      surfaces: { canvas: "shown", vueNode: "shown", panel: "never" },
       getMinHeight: () => 328,
+      onDraw(w) {
+        if (w && w.width !== undefined) w.width = undefined;
+      },
+      afterResize() {
+        if (this && this.width !== undefined) this.width = undefined;
+        if (widget && widget.width !== undefined) widget.width = undefined;
+      },
     });
     widget.serialize = false;
     sync();

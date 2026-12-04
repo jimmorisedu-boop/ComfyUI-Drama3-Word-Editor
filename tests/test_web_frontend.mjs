@@ -298,6 +298,8 @@ test("word_actions registers extension, validates persisted range_overrides, and
   ];
 
   let domRoot = null;
+  let domOptions = null;
+  let domWidget = null;
   const node = {
     id: 8,
     type: "Drama3ReplaceTranscriptWord",
@@ -305,9 +307,11 @@ test("word_actions registers extension, validates persisted range_overrides, and
     widgets,
     getOutputNodes: () => [],
     setProperty(k, v) { this.properties[k] = v; },
-    addDOMWidget(name, _tag, el) {
+    addDOMWidget(name, _tag, el, options) {
       domRoot = el;
+      domOptions = options;
       const w = { name, serialize: false };
+      domWidget = w;
       widgets.push(w);
       return w;
     },
@@ -315,6 +319,18 @@ test("word_actions registers extension, validates persisted range_overrides, and
 
   ext.loadedGraphNode(node);
   assert.ok(domRoot);
+  assert.ok(domOptions);
+  assert.equal(domOptions.hideInPanel, true);
+  assert.deepEqual(domOptions.surfaces, { canvas: "shown", vueNode: "shown", panel: "never" });
+
+  // Simulate ComfyUI Right Side Panel / WidgetLegacy pinning widget.width = 220.
+  domWidget.width = 220;
+  domOptions.onDraw(domWidget);
+  assert.equal(domWidget.width, undefined);
+
+  domWidget.width = 220;
+  domOptions.afterResize();
+  assert.equal(domWidget.width, undefined);
 
   const saved = JSON.parse(widgets.find(w => w.name === "replacements_json").value);
   assert.deepEqual(saved[0].range_overrides, { valid_key: [0.5, 1.2] });
